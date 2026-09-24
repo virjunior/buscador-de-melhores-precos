@@ -12,6 +12,9 @@ import re
 import unicodedata
 from pathlib import Path
 
+import categorias
+import fontes
+
 BASE = Path(__file__).resolve().parent
 ARQUIVO = BASE / "alvos.json"
 
@@ -100,6 +103,30 @@ def ativos() -> list[dict]:
   return [com_padrao(p) for p in carregar()["produtos"] if p.get("ativo")]
 
 
+# Quando nenhuma palavra do nome cai numa categoria conhecida - e esse e o
+# caso MAIS comum, porque nome de modelo nao e nome de ramo ("QCY T13",
+# "Redmi Buds 6") - assumimos o ramo para o qual este buscador nasceu. Sem
+# isto, todo alvo de fone perdia o Kabum, que hoje e a fonte que mais entrega
+# fone. A loja "geral" entra de qualquer jeito, e o SerpApi cobre o resto.
+CATEGORIAS_RESERVA = ("informatica", "eletronico")
+
+
+def buscas_para(nome: str) -> dict[str, str]:
+  """As fontes que um alvo com este nome deve consultar, e com que termo.
+
+  O SerpApi entra sempre: ele enxerga ML, Magalu e Amazon de uma vez, nao tem
+  ramo, e e a unica fonte que alcanca produto nenhuma loja daqui vende. Custa
+  uma busca da cota por dia, nao por rodada.
+  """
+  achadas = categorias.classificar(palavras_uteis(nome)) or CATEGORIAS_RESERVA
+  lojas = fontes.lojas_para(achadas)
+  buscas = {loja: (virar_slug(nome) if loja in fontes.TERMO_EM_SLUG
+                   else nome.strip())
+            for loja in lojas}
+  buscas["serpapi"] = nome.strip()
+  return buscas
+
+
 def adicionar(nome: str, teto: float) -> dict:
   """Cria um alvo a partir do que foi digitado na janela."""
   identificador = virar_slug(nome)
@@ -116,14 +143,11 @@ def adicionar(nome: str, teto: float) -> dict:
       "preco_piso": round(teto * FRACAO_DO_PISO, 2),
       "preco_teto": float(teto),
       "preco_alvo": float(teto),
-      # Kabum e Americanas sao consulta direta, sem cota; o SerpApi gasta 1
-      # busca por dia e so responde se a chave estiver ligada no
-      # config_local.json. Deixar os tres aqui faz o alvo funcionar antes e
-      # depois de voce configurar a chave. O Kabum quer o termo em slug; os
-      # outros dois querem o nome como voce escreveu.
-      "buscas": {"kabum": virar_slug(nome),
-                 "americanas": nome.strip(),
-                 "serpapi": nome.strip()},
+      # As lojas saem do ramo do que foi digitado - ver buscas_para. As
+      # diretas nao tem cota; o SerpApi gasta 1 busca por dia e so responde
+      # se a chave estiver ligada no config_local.json, entao o alvo funciona
+      # antes e depois de voce configurar a chave.
+      "buscas": buscas_para(nome),
   }
   dados["produtos"].append(produto)
   salvar(dados)

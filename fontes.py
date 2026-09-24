@@ -434,7 +434,44 @@ FONTES = {
 # por dia - a janela conta as duas coisas separadas de proposito.
 #
 # Estar registrada aqui nao faz loja nenhuma ser consultada: so entra na
-# varredura a que o alvo pedir no 'buscas' do alvos.json. As seis lojas novas
-# nao servem para fone - elas estao aqui para a tela de busca livre.
+# varredura a que o alvo pedir no 'buscas' do alvos.json. Quem preenche esse
+# 'buscas' num alvo novo e o roteamento por categoria, logo abaixo.
 FONTES_DIRETAS = {"kabum": "Kabum",
                   **{chave: dados[0] for chave, dados in LOJAS_VTEX.items()}}
+
+NOMES_DE_FONTE = {**FONTES_DIRETAS, "serpapi": "Google Shopping"}
+
+
+# ------------------------------------------------- roteamento por categoria
+
+# O que cada loja cobre. As sete VTEX declaram isso na propria tabela, medido
+# na sondagem de 11/09/2026; o Kabum e catalogo de informatica e eletronico,
+# que e o que ele vende. Sem esta linha, o Kabum era consultado ate quando o
+# alvo era racao de gato - requisicao garantidamente vazia, toda rodada.
+CATEGORIAS_KABUM = ("informatica", "eletronico", "games")
+
+CATEGORIAS_POR_FONTE = {
+    "kabum": CATEGORIAS_KABUM,
+    **{chave: dados[2] for chave, dados in LOJAS_VTEX.items()},
+}
+
+# O Kabum quer o termo em slug ("anker-soundcore-p20i"); VTEX e SerpApi querem
+# o nome como foi escrito. Isto morava solto dentro do alvos.adicionar, onde
+# so valia para as duas lojas que ele fixava.
+TERMO_EM_SLUG = {"kabum"}
+
+
+def lojas_para(categorias) -> list[str]:
+  """As fontes diretas que cobrem alguma destas categorias.
+
+  Loja que se declara "geral" entra em qualquer busca - e isso que "geral"
+  quer dizer. Sem esta linha, a Americanas ficava de fora de "notebook", que
+  ela vende, so porque nao tinha a palavra "informatica" na tabela dela.
+
+  Ordem estavel (a do CATEGORIAS_POR_FONTE) para que dois alvos iguais gerem
+  o mesmo alvos.json - diff de arquivo de configuracao que muda de ordem
+  sozinho esconde a mudanca de verdade no meio do ruido.
+  """
+  procuradas = set(categorias)
+  return [chave for chave, cobertas in CATEGORIAS_POR_FONTE.items()
+          if "geral" in cobertas or procuradas.intersection(cobertas)]

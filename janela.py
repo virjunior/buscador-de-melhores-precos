@@ -162,8 +162,14 @@ class Janela(tb.Window):
     tb.Button(barra_alvos, text="Remover alvo", bootstyle=DANGER,
               command=self._remover).pack(side=tk.LEFT)
 
-    tb.Label(corpo, text="Resultados do alvo selecionado").pack(
-        anchor=tk.W, pady=(0, 4))
+    cabecalho = tb.Frame(corpo)
+    cabecalho.pack(fill=tk.X, pady=(0, 4))
+    tb.Label(cabecalho, text="Resultados do alvo selecionado").pack(side=tk.LEFT)
+
+    # As lojas de cada alvo sao escolhidas pelo ramo do que voce digitou.
+    # Escolha automatica que ninguem ve e escolha que ninguem pode corrigir.
+    self.rotulo_lojas = tb.Label(cabecalho, text="", font=("", 8))
+    self.rotulo_lojas.pack(side=tk.LEFT, padx=(10, 0))
     self.lista_ofertas = tb.Treeview(
         corpo, columns=("preco", "loja"), show="tree headings", height=7)
     self.lista_ofertas.heading("#0", text="Anúncio")
@@ -248,6 +254,12 @@ class Janela(tb.Window):
     self.campo_teto.delete(0, tk.END)
     self.campo_nome.focus_set()
     self._recarregar_alvos()
+    # Seleciona o alvo recem-criado para que o rotulo ja diga em que lojas
+    # ele vai bater - e voce descobre isso antes da busca, nao depois.
+    if self.lista_alvos.exists(produto["id"]):
+      self.lista_alvos.focus(produto["id"])
+      self.lista_alvos.selection_set(produto["id"])
+    self._mostrar_ofertas()
     self._buscar([produto])
 
   def _reclamar(self, texto: str) -> None:
@@ -411,9 +423,26 @@ class Janela(tb.Window):
       return f"preço de sempre · histórico com {dias} dia(s)"
     return "preço de sempre"
 
+  def _mostrar_lojas(self, identificador: str | None) -> None:
+    """Em que lojas este alvo busca.
+
+    Le o que esta gravado no alvo, e nao o que o roteamento diria hoje: alvo
+    criado antes da regra atual tem as fontes com que nasceu, e a tela precisa
+    dizer a verdade sobre ele, nao a regra em vigor.
+    """
+    produto = next((p for p in alvos.ativos() if p["id"] == identificador),
+                   None)
+    if not produto:
+      return self.rotulo_lojas.configure(text="")
+    nomes = [fontes.NOMES_DE_FONTE.get(fonte, fonte)
+             for fonte in produto.get("buscas", {})]
+    self.rotulo_lojas.configure(
+        text=f"busca em {' · '.join(nomes)}" if nomes else "sem fonte nenhuma")
+
   def _mostrar_ofertas(self) -> None:
     self.lista_ofertas.delete(*self.lista_ofertas.get_children())
     identificador = self._alvo_selecionado()
+    self._mostrar_lojas(identificador)
     resultado = self.ultimos.get(identificador or "")
     if not resultado:
       return

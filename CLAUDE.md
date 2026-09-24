@@ -42,6 +42,22 @@ autenticação do OpenRouter sem editar arquivo nenhum — o registro está no
 `config_local.json*`, `dados/`, `__pycache__` e `.aider*`, e foi conferido com
 `git check-ignore` que os três primeiros ficam mesmo de fora.
 
+**Roteamento por categoria, feito em 24/09/2026.** Um alvo novo nasce
+consultando só as lojas do ramo do que foi digitado: `categorias.py` é a
+tabela palavra → ramo, `fontes.lojas_para` cruza com o que cada loja declara,
+e `alvos.buscas_para` monta o `buscas`. Loja que se declara `geral`
+(Americanas) entra sempre. Quando nenhuma palavra é reconhecida — o caso mais
+comum, porque nome de modelo não é nome de ramo — vale `CATEGORIAS_RESERVA`,
+informática + eletrônico, o ramo para o qual este buscador nasceu. Medido:
+fone continua em Kabum + Americanas + SerpApi, exatamente como antes; ração
+passou a bater na Cobasi em vez do Kabum. Os alvos que já existiam não foram
+tocados — a regra vale para o que for cadastrado daqui em diante.
+
+Junto veio a correção de um pressuposto errado que estava aqui: **a "tela de
+busca livre" nunca existiu, e nunca foram 8 requisições por busca.** O
+`alvos.adicionar` fixava três fontes em todo alvo, e as seis lojas dormindo
+nunca eram consultadas — nem quando o produto era exatamente o ramo delas.
+
 ## Armadilhas já pagas — não repetir
 
 - **`robots.txt` tem que ser lido com o nosso próprio cabeçalho.** O
@@ -80,9 +96,10 @@ autenticação do OpenRouter sem editar arquivo nenhum — o registro está no
 
 ## Em aberto
 
-- **Roteamento por categoria** — cada loja já declara o que cobre em
-  `LOJAS_VTEX`, mas ninguém usa esse dado ainda. Sem ele, a tela de busca livre
-  faz 8 requisições por busca, quase todas garantidamente vazias.
+- **Tabela de categorias é chute honesto, não medida.** As palavras de
+  `categorias.py` foram escolhidas a dedo e nunca conferidas contra busca
+  real: ninguém testou se a Cobasi responde bem a "ração" ou se a Telhanorte
+  tem airfryer. Quando alguém cadastrar alvo fora de fone, olhar o resultado.
 - **Busca em paralelo** para a tela. O `buscador.py` dorme 2s entre fontes, o
   que é correto para o vigia de hora em hora e péssimo para alguém esperando
   na tela. A gentileza é não martelar *a mesma* loja — lojas diferentes podem
