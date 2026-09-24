@@ -1,0 +1,118 @@
+{
+  "_comentario": "Cada entrada e um alvo. 'precisa_ter' e 'nao_pode_ter' sao o coracao do arquivo: sem eles a busca do Kabum devolve o modelo vizinho (P30i no lugar do P20i, ANC 2 no lugar do ANC) e ate produto de outra categoria - na medicao de 10/09/2026 a busca por 'anker-soundcore-p20i' trouxe um air cooler modelo P50i. Escreva tudo em minusculo e sem acento: a comparacao normaliza antes. 'preco_piso' corta acessorio e anuncio falso; 'preco_teto' corta kit e combo; 'preco_alvo' e o que dispara o aviso. Produto com 'ativo': false fica cadastrado mas nao e consultado.",
+
+  "_medido_em": "2026-09-10, fonte Kabum",
+
+  "produtos": [
+    {
+      "id": "redmi-buds-6-play",
+      "nome": "Xiaomi Redmi Buds 6 Play",
+      "ativo": true,
+      "precisa_ter": ["buds 6 play"],
+      "nao_pode_ter": ["lite", "active", "buds 5", "capa", "case", "estojo", "usado"],
+      "preco_piso": 50.0,
+      "preco_teto": 300.0,
+      "preco_alvo": 87.0,
+      "_menor_medido": 96.71,
+      "buscas": {"kabum": "redmi-buds-6-play", "americanas": "Redmi Buds 6 Play"}
+    },
+    {
+      "id": "qcy-t13-anc",
+      "nome": "QCY T13 ANC",
+      "ativo": true,
+      "precisa_ter": ["t13", "anc"],
+      "nao_pode_ter": ["anc 2", "anc2", "pro", "n30", "t13x", "capa", "case", "usado"],
+      "preco_piso": 90.0,
+      "preco_teto": 300.0,
+      "preco_alvo": 182.0,
+      "_menor_medido": 202.46,
+      "buscas": {"kabum": "qcy-t13-anc", "americanas": "QCY T13 ANC"}
+    },
+    {
+      "id": "jbl-wave-buds-2",
+      "nome": "JBL Wave Buds 2",
+      "ativo": true,
+      "precisa_ter": ["wave buds 2"],
+      "nao_pode_ter": ["beam", "tune", "730bt", "capa", "case", "usado"],
+      "preco_piso": 120.0,
+      "preco_teto": 300.0,
+      "preco_alvo": 206.0,
+      "_menor_medido": 229.0,
+      "buscas": {"kabum": "jbl-wave-buds-2", "americanas": "JBL Wave Buds 2"}
+    },
+    {
+      "id": "anker-p30i",
+      "nome": "Anker Soundcore P30i",
+      "ativo": true,
+      "precisa_ter": ["p30i"],
+      "nao_pode_ter": ["p20i", "p40i", "q30", "caixa de som", "cooler", "aerofit", "usado"],
+      "preco_piso": 100.0,
+      "preco_teto": 300.0,
+      "preco_alvo": 208.0,
+      "_menor_medido": 231.0,
+      "buscas": {"kabum": "anker-soundcore-p30i", "americanas": "Anker Soundcore P30i"}
+    },
+
+    {
+      "id": "anker-p20i",
+      "nome": "Anker Soundcore P20i",
+      "ativo": true,
+      "_nota": "O Kabum nao vende. Vive do SerpApi, que enxerga o Mercado Livre pelo Google Shopping, e desde 11/09/2026 tambem do Americanas, que e consulta direta e nao gasta cota.",
+      "precisa_ter": ["p20i"],
+      "nao_pode_ter": ["p30i", "p40i", "q30", "caixa de som", "cooler", "usado"],
+      "preco_piso": 70.0,
+      "preco_teto": 300.0,
+      "preco_alvo": 140.0,
+      "buscas": {"americanas": "Anker Soundcore P20i", "serpapi": "Anker Soundcore P20i"}
+    },
+    {
+      "id": "edifier-tws1-pro-2",
+      "nome": "Edifier TWS1 Pro 2",
+      "ativo": false,
+      "_nota": "Desativado em 10/09/2026: nao existe a venda no Brasil. O Kabum so tem X3 Pro, W280BT e W260NC; o Google Shopping devolveu 18 ofertas, todas de outros modelos Edifier (X1 Lite, X2 Plus, W600BT, W800BT, X5 Pro). Ligado, gastava 30 buscas por mes para nao achar nada. Reative se aparecer.",
+      "precisa_ter": ["tws1", "pro"],
+      "nao_pode_ter": ["x3", "w280", "w260", "w80", "capa", "usado"],
+      "preco_piso": 80.0,
+      "preco_teto": 300.0,
+      "preco_alvo": 180.0,
+      "buscas": {"serpapi": "Edifier TWS1 Pro 2"}
+    },
+    {
+      "id": "jbl-beam",
+      "nome": "JBL Beam (linha Tune/Wave)",
+      "ativo": true,
+      "_nota": "O Tune Beam original nao existe no Kabum. Aceita a familia Beam que ele vende: Beam 2 (R$ 289,90) e Wave Beam 2 (R$ 293,55), medidos em 10/09/2026. Se so um deles servir, estreite o 'precisa_ter'.",
+      "precisa_ter": ["beam"],
+      "nao_pode_ter": ["730bt", "tune buds", "wave buds", "capa", "case", "usado"],
+      "preco_piso": 100.0,
+      "preco_teto": 300.0,
+      "preco_alvo": 260.0,
+      "_menor_medido": 289.90,
+      "buscas": {"kabum": "jbl-tune-beam", "americanas": "JBL Beam"}
+    },
+    {
+      "id": "jbl-tune-beam",
+      "nome": "JBL Tune Beam (original)",
+      "ativo": false,
+      "_nota": "Desativado em 10/09/2026: nao encontrado a venda no Brasil. Das 40 ofertas do Google Shopping, o que aparece e JBL Vibe Beam (outro modelo, quase tudo eBay em japones) e Wave Beam 2, que ja e rastreado no alvo 'jbl-beam'. Reative se aparecer.",
+      "precisa_ter": ["tune beam"],
+      "nao_pode_ter": ["beam 2", "wave", "730bt", "tune buds", "capa", "case", "usado"],
+      "preco_piso": 100.0,
+      "preco_teto": 300.0,
+      "preco_alvo": 220.0,
+      "buscas": {"serpapi": "JBL Tune Beam"}
+    },
+    {
+      "id": "jbl-vibe-beam",
+      "nome": "JBL Vibe Beam",
+      "ativo": true,
+      "_nota": "Cadastrado em 10/09/2026 no lugar do Tune Beam, que nao existe aqui. Visto por volta de R$ 178 no exterior; falta descobrir o preco de vendedor brasileiro - por isso o orcamento comeca no seu teto de R$ 300 e quem decide se esta barato e a comparacao com o normal.",
+      "precisa_ter": ["vibe beam"],
+      "nao_pode_ter": ["730bt", "tune buds", "wave buds"],
+      "preco_piso": 80.0,
+      "preco_teto": 300.0,
+      "preco_alvo": 300.0,
+      "buscas": {"kabum": "jbl-vibe-beam", "americanas": "JBL Vibe Beam", "serpapi": "JBL Vibe Beam"}
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+# Tokens e chaves moram aqui. Nunca versionar.
+# O curinga cobre backups (.bak, .old) - um deles guarda a chave igual.
+config_local.json*
+
+dados/
+__pycache__/
+*.pyc
+.aider*

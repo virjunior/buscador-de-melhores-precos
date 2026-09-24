@@ -1,0 +1,440 @@
+# -*- coding: utf-8 -*-
+"""Fontes de preco.
+
+Cada fonte e uma funcao que recebe o termo de busca e devolve uma lista de
+ofertas cruas: {loja, titulo, preco, url, disponivel}. Quem decide se a oferta
+serve e o buscador, nao a fonte.
+
+Para somar uma fonte nova (Mercado Livre por API, SerpApi), escreva a funcao e
+registre em FONTES no fim do arquivo.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import urllib.parse
+import urllib.robotparser
+from datetime import datetime
+from pathlib import Path
+
+import requests
+
+log = logging.getLogger("buscador.fontes")
+
+# Identidade honesta: diz o que e e deixa contato. Medido em 10/09/2026, o
+# Kabum responde a isto exatamente como responde ao Chrome (mesma pagina, mesmo
+# tamanho) - ele so recusa a string padrao "python-requests". Fingir navegador
+# nao traz nada e tira da loja a chance de falar com voce.
+UA = "BuscadorPrecos/1.0 (+contato: seu-email@exemplo.com)"
+
+CABECALHO = {
+    "User-Agent": UA,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "pt-BR,pt;q=0.9",
+}
+
+TEMPO_LIMITE = 25
+_robots_lidos: dict[str, urllib.robotparser.RobotFileParser | None] = {}
+
+
+def permitido(url: str) -> bool:
+  """O robots.txt do site libera este endereco para nos?
+
+  Baixa o arquivo com o NOSSO cabecalho de proposito. O urllib.robotparser usa
+  o user-agent padrao do Python, que varias lojas recusam com 403 - e a regra
+  interna dele e tratar 403 como "tudo proibido". Em 10/09/2026 isso me fez
+  concluir, errado, que o Mercado Livre proibia paginas que na verdade libera.
+  Instrumento tambem erra: leia o arquivo com a mesma identidade da requisicao.
+  """
+  host = urllib.parse.urlparse(url).netloc
+  if host not in _robots_lidos:
+    leitor = urllib.robotparser.RobotFileParser()
+    try:
+      resposta = requests.get(f"https://{host}/robots.txt",
+                              headers=CABECALHO, timeout=TEMPO_LIMITE)
+      if resposta.status_code == 200:
+        leitor.parse(resposta.text.splitlines())
+      else:
+        log.warning("robots.txt de %s veio HTTP %s; tratando como proibido",
+                    host, resposta.status_code)
+        leitor = None
+    except requests.RequestException as erro:
+      log.warning("robots.txt de %s ilegivel (%s); tratando como proibido",
+                  host, type(erro).__name__)
+      leitor = None
+    _robots_lidos[host] = leitor
+
+  leitor = _robots_lidos[host]
+  return bool(leitor and leitor.can_fetch(UA, url))
+
+
+def _next_data(html: str) -> dict | None:
+  """Extrai o JSON que o Next.js embute na pagina."""
+  achado = re.search(r'id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
+  if not achado:
+    return None
+  try:
+    return json.loads(achado.group(1))
+  except json.JSONDecodeError:
+    log.warning("__NEXT_DATA__ encontrado mas ilegivel")
+    return None
+
+
+def buscar_kabum(termo: str) -> list[dict]:
+  """Busca no Kabum e devolve as ofertas da pagina de resultados.
+
+  Os produtos ficam em props.pageProps.data.catalogServer.data. Vale ler esse
+  caminho exato, e nao varrer o JSON inteiro atras de qualquer par
+  nome+preco: a varredura cega traz banners de campanha ("OFERTAS KABUM",
+  "9DO9") com preco, que viram oferta fantasma.
+  """
+  url = f"https://www.kabum.com.br/busca/{termo}"
+  if not permitido(url):
+    log.warning("robots.txt do Kabum nao libera %s - pulando", url)
+    return []
+
+  try:
+    resposta = requests.get(url, headers=CABECALHO, timeout=TEMPO_LIMITE)
+  except requests.RequestException as erro:
+    log.warning("Kabum falhou em '%s': %s", termo, type(erro).__name__)
+    return []
+
+  if resposta.status_code != 200:
+    log.warning("Kabum devolveu HTTP %s em '%s'", resposta.status_code, termo)
+    return []
+
+  dados = _next_data(resposta.text)
+  if not dados:
+    return []
+
+  catalogo = (dados.get("props", {}).get("pageProps", {}).get("data", {})
+              .get("catalogServer", {}).get("data", []))
+
+  ofertas = []
+  for item in catalogo:
+    if not isinstance(item, dict):
+      continue
+    preco = item.get("priceWithDiscount") or item.get("price")
+    nome = item.get("name")
+    if not nome or not isinstance(preco, (int, float)) or preco <= 0:
+      continue
+    codigo = item.get("code")
+    apelido = item.get("friendlyName", "")
+    ofertas.append({
+        "loja": "Kabum",
+        "titulo": str(nome).strip(),
+        "preco": float(preco),
+        "url": (f"https://www.kabum.com.br/produto/{codigo}/{apelido}"
+                if codigo else url),
+        "disponivel": bool(item.get("available", True)),
+    })
+
+  log.info("Kabum '%s': %d ofertas cruas", termo, len(ofertas))
+  return ofertas
+
+
+# --------------------------------------------------------------------- VTEX
+
+# Toda loja VTEX expoe o mesmo endereco publico de catalogo, sem chave e sem
+# cota. Cada linha aqui e uma loja inteira - nao ha codigo por loja.
+#
+# Sondagem de 11/09/2026, 28 lojas de 9 categorias, sempre com a nossa
+# identidade. Entraram as que liberam no robots.txt E devolvem preco de
+# verdade, conferido oferta a oferta. Ficaram de fora: Centauro, Netshoes,
+# Drogasil, Marisa, Petz, Havan, Extra e Leroy Merlin (403 no proprio
+# robots.txt); Decathlon, Panvel, Renner, Madeira Madeira, Mobly, Kalunga, Pao
+# de Acucar e Chipart (404 - nao sao VTEX, usam outra plataforma); Riachuelo e
+# Boticario (ReadTimeout ate com 45s); Submarino (ConnectionError); Shoptime
+# (200 com algo que nao e json); Carrefour (403 no www, 503 no mercado); Fast
+# Shop (503 "DNS failure").
+#
+# A Obramax responde 206 com dados e o robots.txt dela devolve 403 para nos.
+# Esta fora de proposito: 403 no robots e um nao, e nao se pergunta duas vezes.
+#
+# As categorias ainda nao sao usadas por ninguem - sao o dado medido que o
+# roteamento da tela de busca livre vai precisar, para "racao" nao bater no
+# Kabum nem "placa de video" na farmacia.
+LOJAS_VTEX = {
+    "americanas": ("Americanas", "www.americanas.com.br",
+                   ("geral", "eletronico", "casa")),
+    "telhanorte": ("Telhanorte", "www.telhanorte.com.br",
+                   ("construcao", "ferramenta", "casa")),
+    "drogaria_sp": ("Drogaria SP", "www.drogariasaopaulo.com.br",
+                    ("farmacia", "higiene")),
+    "pague_menos": ("Pague Menos", "www.paguemenos.com.br",
+                    ("farmacia", "higiene")),
+    "cea": ("C&A", "www.cea.com.br", ("moda", "calcado")),
+    "cobasi": ("Cobasi", "www.cobasi.com.br", ("pet",)),
+    "epoca": ("Epoca Cosmeticos", "www.epocacosmeticos.com.br",
+              ("beleza", "perfume")),
+}
+
+POR_BUSCA_VTEX = 24  # a API aceita ate 50 por chamada; 24 e a pagina do site
+
+
+def _link_do_produto(produto: dict, host: str, reserva: str) -> str:
+  """O endereco publico da oferta - e nao o de bastidor.
+
+  O campo 'link' da resposta as vezes aponta para o host interno da
+  plataforma. Medido em 11/09/2026 na Epoca Cosmeticos: veio
+  'epocacosmeticos.vtexcommercestable.com.br/...', e quem clicasse sairia da
+  loja sem saber. Quando o host nao bate com o da loja, montamos o endereco a
+  partir do 'linkText', que e o padrao do VTEX.
+  """
+  link = str(produto.get("link") or "")
+  if link and urllib.parse.urlparse(link).netloc == host:
+    return link
+  apelido = str(produto.get("linkText") or "")
+  if apelido:
+    return f"https://{host}/{apelido}/p"
+  return link or reserva
+
+
+def _buscar_vtex(chave: str, termo: str) -> list[dict]:
+  """Catalogo publico de uma loja VTEX.
+
+  A resposta normal e HTTP **206**, nao 200: a API devolve uma faixa de
+  resultados e diz no cabecalho 'resources' qual faixa e de quantos. Tratar
+  206 como erro faria a fonte inteira parecer morta.
+
+  Preco 0 com AvailableQuantity 0 nao e preco faltando - e vendedor sem
+  estoque. Medido: numa busca por fones, dois dos quatro primeiros vinham
+  assim, junto de ofertas legitimas de R$ 229 e R$ 199 no mesmo lote.
+  """
+  nome_loja, host, _ = LOJAS_VTEX[chave]
+  url = (f"https://{host}/api/catalog_system/pub/products/search"
+         f"?ft={urllib.parse.quote(termo)}&_from=0&_to={POR_BUSCA_VTEX - 1}")
+
+  if not permitido(url):
+    log.warning("robots.txt do %s nao libera %s - pulando", nome_loja, url)
+    return []
+
+  try:
+    resposta = requests.get(url, headers={**CABECALHO,
+                                          "Accept": "application/json"},
+                            timeout=TEMPO_LIMITE)
+  except requests.RequestException as erro:
+    log.warning("%s falhou em '%s': %s", nome_loja, termo,
+                type(erro).__name__)
+    return []
+
+  if resposta.status_code not in (200, 206):
+    log.warning("%s devolveu HTTP %s em '%s'", nome_loja,
+                resposta.status_code, termo)
+    return []
+
+  try:
+    produtos = resposta.json()
+  except json.JSONDecodeError:
+    log.warning("%s respondeu algo que nao e json em '%s'", nome_loja, termo)
+    return []
+
+  if not isinstance(produtos, list):
+    log.warning("%s: esperava lista de produtos, veio %s", nome_loja,
+                type(produtos).__name__)
+    return []
+
+  ofertas = []
+  for produto in produtos:
+    if not isinstance(produto, dict):
+      continue
+    nome = str(produto.get("productName", "")).strip()
+    if not nome:
+      continue
+
+    # Um produto tem varias variacoes (items) e cada uma varios vendedores.
+    # Vale o mais barato entre os que tem estoque - e a mesma escolha que o
+    # site faz para mostrar o "a partir de".
+    melhor = None
+    for item in produto.get("items", []):
+      for vendedor in item.get("sellers", []):
+        oferta = vendedor.get("commertialOffer", {})
+        preco = oferta.get("Price")
+        if not isinstance(preco, (int, float)) or preco <= 0:
+          continue
+        if not oferta.get("IsAvailable", oferta.get("AvailableQuantity", 0)):
+          continue
+        if melhor is None or preco < melhor:
+          melhor = float(preco)
+
+    if melhor is None:
+      continue
+
+    ofertas.append({
+        "loja": nome_loja,
+        "titulo": nome,
+        "preco": melhor,
+        "url": _link_do_produto(produto, host, url),
+        "disponivel": True,
+    })
+
+  log.info("%s '%s': %d ofertas cruas (de %d produtos)", nome_loja, termo,
+           len(ofertas), len(produtos))
+  return ofertas
+
+
+def _fonte_vtex(chave: str):
+  """Fabrica a funcao de busca de uma loja VTEX.
+
+  Uma funcao escrita a mao por loja seriam sete copias identicas do mesmo
+  corpo - e sete lugares para esquecer de consertar quando algo mudar.
+  """
+  def buscar(termo: str) -> list[dict]:
+    return _buscar_vtex(chave, termo)
+
+  buscar.__name__ = f"buscar_{chave}"
+  buscar.__doc__ = f"{LOJAS_VTEX[chave][0]} - catalogo VTEX, de graca e sem cota."
+  return buscar
+
+
+buscar_americanas = _fonte_vtex("americanas")
+
+
+# ------------------------------------------------------------------ SerpApi
+
+CONFIG = BASE_ARQUIVO = Path(__file__).resolve().parent / "config_local.json"
+CACHE_SERPAPI = Path(__file__).resolve().parent / "dados" / "cache_serpapi.json"
+SERPAPI = "https://serpapi.com/search"
+
+# O SerpApi nao devolve pagina guardada: ele vai consultar o Google na hora,
+# e isso passa folgado dos 25 segundos que bastam para uma loja. Medido em
+# 10/09/2026: com 25s deu ReadTimeout; com folga, responde.
+TEMPO_LIMITE_SERPAPI = 120
+
+
+def _config_serpapi() -> dict:
+  try:
+    return json.loads(CONFIG.read_text(encoding="utf-8")).get("serpapi", {})
+  except (OSError, json.JSONDecodeError):
+    return {}
+
+
+def _ler_cache() -> dict:
+  try:
+    return json.loads(CACHE_SERPAPI.read_text(encoding="utf-8"))
+  except (OSError, json.JSONDecodeError):
+    return {"mes": "", "usadas": 0, "termos": {}}
+
+
+def _gravar_cache(cache: dict) -> None:
+  CACHE_SERPAPI.parent.mkdir(exist_ok=True)
+  CACHE_SERPAPI.write_text(json.dumps(cache, indent=2, ensure_ascii=False),
+                           encoding="utf-8")
+
+
+def buscar_serpapi(termo: str) -> list[dict]:
+  """Google Shopping via SerpApi - ve ML, Magalu e Amazon de uma vez.
+
+  Uma consulta real por termo por dia, e o resto do dia vem do cache. O plano
+  gratuito da 250 buscas por mes: sem essa trava, cinco alvos de hora em hora
+  queimariam a cota inteira em dois dias.
+
+  O termo tem que ser so o nome do produto. Medido em 10/09/2026:
+  "Anker Soundcore P20i" devolveu 40 ofertas e "Anker Soundcore P20i fone
+  bluetooth" devolveu zero. Palavra de enfeite derruba o resultado inteiro.
+  """
+  cfg = _config_serpapi()
+  if not cfg.get("ativo") or not cfg.get("chave"):
+    return []
+
+  hoje = datetime.now().strftime("%Y-%m-%d")
+  mes = hoje[:7]
+  cache = _ler_cache()
+
+  if cache.get("mes") != mes:  # virou o mes, a cota renovou
+    cache = {"mes": mes, "usadas": 0, "termos": {}}
+
+  guardado = cache["termos"].get(termo)
+  if guardado and guardado.get("dia") == hoje:
+    log.info("SerpApi '%s': veio do cache de hoje (cota intacta)", termo)
+    return guardado["ofertas"]
+
+  limite = int(cfg.get("_cota_mensal", 250))
+  if cache["usadas"] >= limite:
+    log.warning("SerpApi: cota do mes esgotada (%d de %d). Usando o que tem"
+                " guardado e seguindo so com as outras fontes.",
+                cache["usadas"], limite)
+    return guardado["ofertas"] if guardado else []
+
+  try:
+    resposta = requests.get(SERPAPI, timeout=TEMPO_LIMITE_SERPAPI, params={
+        "engine": "google_shopping",
+        "api_key": cfg["chave"],
+        "q": termo,
+        "gl": "br",
+        "hl": "pt-br",
+        "google_domain": "google.com.br",
+    })
+  except requests.RequestException as erro:
+    log.warning("SerpApi falhou em '%s': %s", termo, type(erro).__name__)
+    return guardado["ofertas"] if guardado else []
+
+  if resposta.status_code != 200:
+    log.warning("SerpApi devolveu HTTP %s em '%s'",
+                resposta.status_code, termo)
+    return guardado["ofertas"] if guardado else []
+
+  bruto = resposta.json()
+
+  # Guarda a resposta inteira da ultima chamada. Cada consulta custa cota, e
+  # sem isto um resultado vazio vira adivinhacao - ou outra busca so para
+  # olhar. Nao tem chave nenhuma aqui dentro: a chave vai na URL, nao volta.
+  (CACHE_SERPAPI.parent / "ultima_resposta_serpapi.json").write_text(
+      json.dumps(bruto, indent=2, ensure_ascii=False)[:400000],
+      encoding="utf-8")
+
+  if "shopping_results" not in bruto:
+    log.warning("SerpApi sem 'shopping_results'. Campos recebidos: %s",
+                ", ".join(sorted(bruto)[:15]))
+    if bruto.get("error"):
+      log.warning("SerpApi respondeu erro: %s", bruto["error"])
+
+  ofertas = []
+  for item in bruto.get("shopping_results", []):
+    preco = item.get("extracted_price")
+    titulo = item.get("title")
+    if not titulo or not isinstance(preco, (int, float)) or preco <= 0:
+      continue
+    ofertas.append({
+        "loja": str(item.get("source", "?"))[:40],
+        "titulo": str(titulo).strip(),
+        "preco": float(preco),
+        "url": item.get("product_link") or item.get("link") or "",
+        "disponivel": True,
+    })
+
+  cache["usadas"] += 1
+  cache["termos"][termo] = {"dia": hoje, "ofertas": ofertas}
+  _gravar_cache(cache)
+  log.info("SerpApi '%s': %d ofertas · %d de %d buscas usadas no mes",
+           termo, len(ofertas), cache["usadas"], limite)
+  return ofertas
+
+
+def cota_serpapi() -> tuple[int, int]:
+  """(usadas, limite) no mes corrente - para a janela mostrar."""
+  cache = _ler_cache()
+  limite = int(_config_serpapi().get("_cota_mensal", 250))
+  if cache.get("mes") != datetime.now().strftime("%Y-%m"):
+    return 0, limite
+  return cache.get("usadas", 0), limite
+
+
+# Registro de fontes. A chave e o nome usado em 'buscas' dentro do alvos.json.
+FONTES = {
+    "kabum": buscar_kabum,
+    "serpapi": buscar_serpapi,
+    **{chave: _fonte_vtex(chave) for chave in LOJAS_VTEX},
+}
+
+# Loja consultada direto, sem cota e sem intermediario: roda toda varredura.
+# O SerpApi fica de fora porque gasta de um teto mensal e so consulta uma vez
+# por dia - a janela conta as duas coisas separadas de proposito.
+#
+# Estar registrada aqui nao faz loja nenhuma ser consultada: so entra na
+# varredura a que o alvo pedir no 'buscas' do alvos.json. As seis lojas novas
+# nao servem para fone - elas estao aqui para a tela de busca livre.
+FONTES_DIRETAS = {"kabum": "Kabum",
+                  **{chave: dados[0] for chave, dados in LOJAS_VTEX.items()}}
