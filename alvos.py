@@ -139,7 +139,14 @@ def adicionar(nome: str, teto: float) -> dict:
       "nome": nome.strip(),
       "ativo": True,
       "precisa_ter": palavras_uteis(nome),
-      "nao_pode_ter": list(EXCLUSOES_PADRAO),
+      # Vazio de proposito: quem aplica EXCLUSOES_PADRAO e o com_padrao, na
+      # leitura. Gravar a lista aqui parecia inofensivo e criava um alvo que
+      # rejeitava tudo para sempre: "Capa Anker P20i" nascia exigindo "capa"
+      # no titulo e proibindo "capa" ao mesmo tempo, porque o com_padrao so
+      # acrescenta o que falta - nunca tira o que ja esta gravado. Pelo mesmo
+      # motivo, "usar_exclusoes_padrao": false nao surtia efeito nenhum em
+      # alvo criado pela janela.
+      "nao_pode_ter": [],
       "preco_piso": round(teto * FRACAO_DO_PISO, 2),
       "preco_teto": float(teto),
       "preco_alvo": float(teto),

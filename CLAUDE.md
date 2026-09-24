@@ -5,9 +5,22 @@ escrito para o usuário — aqui fica só o que não se descobre lendo o código
 
 ## O que é, em uma frase
 
-Vigia o preço de fones de ouvido específicos em lojas brasileiras e avisa
-quando cai — mas só quando está **genuinamente** barato, não quando a loja diz
-que está. Teto de R$ 300 para tudo.
+Vigia o preço de produtos específicos em lojas brasileiras e avisa quando
+cai — mas só quando está **genuinamente** barato, não quando a loja diz que
+está.
+
+**Nasceu para fones, mas é de propósito geral.** Decidido pelo usuário em
+24/09/2026: "o programa vai servir para procurar praticamente qualquer coisa".
+Os alvos de hoje são fones porque foi por aí que começou, e o teto de R$ 300
+é daqueles alvos, não uma regra do programa.
+
+Disso decorre uma coisa contraintuitiva, e vale ler antes de "otimizar":
+**loja que não entrega nada em fone não deve ser cortada.** A Americanas não
+achou nada para 6 dos 8 alvos em 24/09/2026 — e continua, porque ela é a loja
+`geral`, a que pode ter qualquer coisa. As seis lojas VTEX que parecem
+dormindo (Cobasi, Telhanorte, Drogaria SP, Pague Menos, C&A, Época) estão
+registradas exatamente para o dia em que o alvo for ração ou furadeira. O
+roteamento por categoria é o que liga cada uma na hora certa.
 
 ## A decisão que manda em todas as outras
 
@@ -53,6 +66,51 @@ fone continua em Kabum + Americanas + SerpApi, exatamente como antes; ração
 passou a bater na Cobasi em vez do Kabum. Os alvos que já existiam não foram
 tocados — a regra vale para o que for cadastrado daqui em diante.
 
+**As oito lojas do 404, sondadas em 24/09/2026.** Plataforma de cada uma,
+medida com a nossa identidade e o `robots.txt` lido antes de tudo:
+
+| Loja | Plataforma | Dá para ler preço? |
+|---|---|---|
+| Chipart | Next.js | **sim** — `/pesquisa?q=` traz JSON com `nomeProduto`, `precoVenda`, `comEstoque`, `linkProduto` |
+| Kalunga | Wake/Fbits | talvez — `/busca/1?q=` responde 200, mas é HTML puro |
+| Renner | Next.js sobre Oracle Endeca | talvez — JSON em estrutura de *records*; e é moda |
+| Decathlon | **VTEX IO** | não — catálogo e Intelligent Search dão 404 |
+| Mobly | Next.js | rota de busca não localizada |
+| Madeira Madeira | Next.js | **não** — `/busca` e `/search` proibidos no `robots.txt` |
+| Pão de Açúcar | Next.js | **não** — `/busca` proibido no `robots.txt` |
+| Panvel | — | **não** — 403 no `robots.txt` |
+
+A Decathlon **é** VTEX: o "não são VTEX" de 11/09 errou a plataforma e acertou
+o resultado. O endereço público de catálogo dela está fechado, e ponto.
+
+**Os três fones sem fonte, resolvidos em 24/09/2026.** Medido em Kabum,
+Americanas e Chipart: o **JBL Tune Beam** não é vendido no Brasil — o que
+existe é JBL Beam 2 (Kabum, R$ 247,90), Wave Beam 2 (Chipart, R$ 229,90) e
+Tune Buds (R$ 344,90, acima do teto). O **Anker P20i** não está em nenhuma
+loja direta: o Kabum vende o P30i (R$ 231,00), não o P20i. O **Edifier TWS1
+Pro 2** também não: o Kabum tem X3 Pro (R$ 179,55), X5 Pro (R$ 284,05) e X2
+Plus (R$ 170,05). Para esses dois, **a única fonte possível é o SerpApi**.
+
+**Licença do SerpApi, conferida em 24/09/2026 — a pendência mais antiga.** Os
+Termos de Serviço atuais **não proíbem uso comercial em plano nenhum**: a
+palavra "commercial" não aparece uma vez sequer nas 22 seções mais a Política
+de Privacidade, e a Seção 12 (usos proibidos) só trata de ilegalidade,
+assédio, propriedade intelectual e burlar segurança. A única menção ao plano
+Free em todo o documento está na Seção 13: o *U.S. Legal Shield*, que assume
+até US$ 2 milhões de responsabilidade por scraping, vale "for all recurring
+plans **except the Free, Starter, and Developer plans**". Ou seja, o que falta
+no gratuito é proteção, não permissão.
+
+Dois cuidados que o texto impõe: a Seção 2 proíbe "sell, resell or exploit any
+portion of the Service" sem permissão por escrito — usar os dados num programa
+seu não é isso, mas revender o acesso ou vender um produto que embuta a API é,
+e aí se escreve ao suporte antes. E existe um post de 2021 no fórum em que um
+funcionário anuncia "a Free Plan for non-commercial use": é de quando o plano
+dava 100 buscas, não 250, e **essa restrição não existe nos termos de hoje**.
+Esse post quase virou a conclusão errada, porque o resumo do buscador tratou
+um pedido de funcionalidade como se fosse a regra vigente. Fonte primária,
+sempre.
+
 **Busca em paralelo, feita em 24/09/2026.** As fontes de um alvo são
 consultadas ao mesmo tempo (`buscador.consultar`), e a gentileza mudou de
 lugar: saiu do `time.sleep(2)` entre fontes e virou uma **fila por loja**
@@ -91,6 +149,22 @@ nunca eram consultadas — nem quando o produto era exatamente o ramo delas.
 - **O `llms.txt` do Terabyte anuncia feeds que não existem**, e qualquer
   endereço inventado lá devolve 200 com a página de periféricos. Não dá para
   detectar erro pelo código HTTP naquele site.
+- **Exclusão padrão não se grava no alvo na hora de criar.** O `adicionar()`
+  gravava `EXCLUSOES_PADRAO` inteira no `alvos.json`, e o `com_padrao` só
+  **acrescenta** o que falta na leitura — nunca tira o que já está gravado.
+  Resultado: "Capa Anker P20i" nascia exigindo "capa" no título e proibindo
+  "capa" ao mesmo tempo, e rejeitava tudo para sempre, em silêncio. Pelo mesmo
+  motivo, `"usar_exclusoes_padrao": false` não surtia efeito nenhum em alvo
+  criado pela janela. Corrigido em 24/09/2026: nasce com a lista vazia e quem
+  aplica é o `com_padrao`, que sabe respeitar o nome do alvo. **Quem achou foi
+  a revisão pelo modelo local** — o único achado real em 63 apontamentos.
+- **A busca da Chipart é um OU, não um E — e ela nunca diz "não achei".**
+  Medido em 24/09/2026: "Anker Soundcore P20i" devolveu `total_encontrado=511`
+  e 24 cabos, filtros de linha e gabinetes; "Edifier TWS1 Pro 2" devolveu
+  1.295; e `xyzabc123`, que não é nada, devolveu 2. Quem confiar em HTTP 200
+  ou em `total_encontrado` conclui que achou. Só o filtro por palavra inteira
+  do `serve()` segura isso — e mesmo ele não resolve o produto certo estar
+  fora dos 24 primeiros de 1.295.
 
 ## Regras de trabalho deste projeto
 
@@ -121,18 +195,16 @@ nunca eram consultadas — nem quando o produto era exatamente o ramo delas.
   também os produtos exige conexão de SQLite por thread — a de hoje é uma só,
   criada na thread da tela — e o ganho é menor do que parece, porque alvos
   diferentes disputam as mesmas lojas e vão parar na mesma fila.
-- **Telegram é a última coisa**, por pedido do usuário: "deixa o telegram por
-  último para quando tiver tudo pronto".
-- Sondar as lojas que deram 404 (não são VTEX): Decathlon, Panvel, Renner,
-  Madeira Madeira, Mobly, Kalunga, Pão de Açúcar, Chipart. Categorias ainda
-  descobertas: mercado/alimentos, esporte, móveis, papelaria.
-- **Não confirmado**: se o plano gratuito do SerpApi permite uso comercial.
-  Prometido verificar, ainda não verificado — não afirmar que permite.
-- Decidir o **JBL Tune Beam** (não existe à venda aqui) e achar fonte para
-  **Anker P20i** e **Edifier TWS1 Pro 2**.
-
-## Fora deste projeto, mas anotado
-
-`C:\PROJETOS\bonus-hunter\config_local.json` tem um token de Telegram real em
-texto puro e aquela pasta **não tem `.gitignore`**. Foi avisado ao usuário em
-10/09/2026 e continua assim.
+- **Telegram saiu do projeto** por decisão do usuário em 24/09/2026. Não é
+  mais "por último": é fora. O `avisar.py` continua no repositório e o bloco
+  `telegram` continua no `config_local.json` — ninguém mandou apagar, só parar
+  de tratar como pendência. Não propor de novo.
+- **Somar a Chipart como fonte**, se valer a pena — é a única das oito que
+  entrega JSON de preço, mas com a ressalva do OU acima. Categorias que
+  continuam sem nenhuma loja: mercado/alimentos, esporte, móveis, papelaria.
+- **O JBL Vibe Beam não é vendido nas lojas diretas.** Em 24/09/2026 foram 71
+  ofertas cruas e nenhuma com "vibe beam" no título: o Kabum vende Beam 2,
+  Wave Beam 2, Live Beam 3 e até um projetor de luzes PartyLight Beam. O alvo
+  continua ativo por escolha do usuário, e vive do SerpApi. Foi o
+  `--diagnostico` que revelou isso, depois de o alvo passar sabe-se lá quanto
+  tempo rejeitando tudo em silêncio.

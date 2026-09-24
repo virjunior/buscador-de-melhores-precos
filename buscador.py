@@ -16,7 +16,9 @@ from __future__ import annotations
 import argparse
 import html
 import logging
+import os
 import re
+import subprocess
 import sys
 import time
 import webbrowser
@@ -216,6 +218,111 @@ def varrer_produto(con, produto: dict, registrar: bool = True) -> dict:
           "descartadas": descartadas, "achado": achado}
 
 
+def motivo_do_descarte(oferta: dict, produto: dict) -> str:
+  """Por que esta oferta nao passou - na mesma ordem em que serve() decide.
+
+  Existe para o diagnostico poder dizer o que aconteceu. Sem isto, "207
+  descartadas" e um numero que nao ensina nada.
+  """
+  loja = normalizar(oferta.get("loja", ""))
+  if any(bloqueada in loja for bloqueada in alvos.LOJAS_BLOQUEADAS):
+    return "loja bloqueada"
+
+  titulo = normalizar(oferta["titulo"])
+  faltando = [t for t in produto["precisa_ter"] if not contem(titulo, t)]
+  if faltando:
+    return f"falta no titulo: {', '.join(faltando)}"
+
+  proibidas = [t for t in produto["nao_pode_ter"] if contem(titulo, t)]
+  if proibidas:
+    return f"palavra proibida: {', '.join(proibidas)}"
+
+  if oferta["preco"] < produto["preco_piso"]:
+    return "abaixo do piso"
+  if oferta["preco"] > produto["preco_teto"]:
+    return "acima do teto"
+  return "?"
+
+
+def diagnosticar() -> int:
+  """Mostra o que cada fonte entrega para cada alvo. Nao grava nada.
+
+  O que ele acha de verdade e **alvo quebrado**: o que rejeita tudo em toda
+  fonte, sem nunca reclamar. Em 24/09/2026 foi assim que apareceu o JBL Vibe
+  Beam, exigindo no titulo um nome que nenhuma das lojas usa - 71 ofertas
+  cruas, zero aproveitaveis, em silencio desde sempre.
+
+  Ele NAO serve para escolher fonte a cortar. Este buscador procura qualquer
+  coisa, e a loja que nao tem fone hoje e a que vai ter racao amanha.
+
+  O SerpApi fica de fora de proposito: gasta de um teto mensal, e diagnostico
+  nao pode custar cota.
+  """
+  produtos = alvos.ativos()
+  if not produtos:
+    print("Nenhum produto ativo no alvos.json.")
+    return 1
+
+  print(f"\n{'ALVO':<30}{'FONTE':<14}{'CRUAS':>7}{'PASSARAM':>10}")
+  print("-" * 61)
+
+  sugestoes: list[str] = []
+  motivos: dict[str, int] = {}
+
+  for produto in produtos:
+    pedidos = [(fonte, termo, fontes.FONTES[fonte])
+               for fonte, termo in produto.get("buscas", {}).items()
+               if fonte in fontes.FONTES_DIRETAS and fonte in fontes.FONTES]
+    if not pedidos:
+      print(f"{produto['nome'][:29]:<30}{'(so SerpApi)':<14}{'-':>7}{'-':>10}")
+      continue
+
+    passou_no_alvo = 0
+    for fonte, cruas in consultar(pedidos):
+      passou = 0
+      for oferta in cruas:
+        if serve(oferta, produto):
+          passou += 1
+        else:
+          chave = motivo_do_descarte(oferta, produto).split(":")[0]
+          motivos[chave] = motivos.get(chave, 0) + 1
+      passou_no_alvo += passou
+      print(f"{produto['nome'][:29]:<30}{fonte:<14}"
+            f"{len(cruas):>7}{passou:>10}")
+      if passou == 0:
+        sugestoes.append(
+            f"'{fonte}' nao entregou nada para {produto['nome']} "
+            f"({len(cruas)} ofertas cruas, nenhuma aproveitavel)")
+
+    if passou_no_alvo == 0:
+      sugestoes.append(
+          f"{produto['nome']}: NENHUMA fonte direta acha este modelo - "
+          f"ele existe a venda nestas lojas?")
+
+  if motivos:
+    print("\nPor que as ofertas foram descartadas:")
+    for chave, quantas in sorted(motivos.items(), key=lambda x: -x[1]):
+      print(f"  {quantas:5d}  {chave}")
+
+  print("\nConsultas que nao entregaram nada nesta medicao:")
+  for sugestao in sugestoes or ["  nada - toda consulta entregou algo"]:
+    print(f"  - {sugestao}" if sugestoes else sugestao)
+
+  # O rotulo aqui e de proposito uma constatacao, e nao um conselho. Este
+  # buscador procura qualquer coisa, nao so fone: loja que nao entrega fone
+  # hoje e a mesma que vai entregar racao amanha, e a lista abaixo empurrava
+  # para cortar justamente essas. O que ela acha de verdade e alvo quebrado -
+  # o que rejeita tudo em toda fonte, como um modelo que loja nenhuma vende
+  # com esse nome.
+  print("\nIsto e UMA medicao, e nao um motivo para cortar fonte: a loja pode"
+        "\nestar sem estoque hoje, e a mesma loja serve a outros ramos - este"
+        "\nbuscador nao e so de fone. Linha que se repete em varios dias, e"
+        "\nsobretudo alvo que nao acha nada em NENHUMA fonte, ai sim merece"
+        "\nolhada: costuma ser nome que as lojas nao usam."
+        "\nNada foi gravado, e o SerpApi nao foi consultado.")
+  return 0
+
+
 def varrer(mandar_aviso: bool = True) -> list[dict]:
   produtos = alvos.ativos()
   if not produtos:
@@ -265,6 +372,62 @@ def imprimir(resultados: list[dict], achados: list[dict],
     print("Nada barato o bastante nesta varredura — cabe no bolso não basta,"
           " precisa estar abaixo do normal.")
   print(f"Relatorio: {RELATORIO}")
+
+
+def navegador_do_sistema() -> str | None:
+  """O navegador que o Windows usa para https - nao o dono do .html.
+
+  Sao duas associacoes diferentes, e elas divergem. Medido em 24/09/2026 nesta
+  maquina: o protocolo https esta no Firefox e a extensao .html esta no Edge.
+  `os.startfile` de um arquivo pergunta a EXTENSAO, entao o relatorio abria no
+  Edge mesmo com o Firefox sendo o navegador da pessoa. Quem responde "qual e
+  o seu navegador" e a associacao de PROTOCOLO.
+  """
+  try:
+    import winreg  # so existe no Windows
+  except ModuleNotFoundError:
+    return None
+
+  try:
+    with winreg.OpenKey(
+        winreg.HKEY_CURRENT_USER,
+        r"Software\Microsoft\Windows\Shell\Associations"
+        r"\UrlAssociations\https\UserChoice") as chave:
+      programa = winreg.QueryValueEx(chave, "ProgId")[0]
+    with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT,
+                        rf"{programa}\shell\open\command") as chave:
+      comando = winreg.QueryValueEx(chave, "")[0]
+  except OSError:
+    return None
+
+  # O comando vem como '"C:\...\firefox.exe" -osint -url "%1"'.
+  achado = re.match(r'\s*"([^"]+)"', comando) or re.match(r"\s*(\S+)", comando)
+  if not achado:
+    return None
+  caminho = achado.group(1)
+  return caminho if Path(caminho).exists() else None
+
+
+def abrir_relatorio() -> bool:
+  """Abre o relatorio no navegador da pessoa. Falso se ele nao existe ainda.
+
+  O endereco vai como file://, e nao como caminho do Windows: a pasta deste
+  projeto tem espaco e cedilha, e o navegador sabe desfazer %20 e %C3%87 - o
+  shell do Windows nao sabia, e por isso o botao nao abria nada nem reclamava.
+  """
+  if not RELATORIO.exists():
+    return False
+
+  navegador = navegador_do_sistema()
+  if navegador:
+    subprocess.Popen([navegador, RELATORIO.as_uri()])
+    return True
+
+  try:
+    os.startfile(RELATORIO)  # so existe no Windows
+  except AttributeError:
+    webbrowser.open(RELATORIO.as_uri())
+  return True
 
 
 def curva(pontos: list[tuple[str, float]], alvo: float) -> str:
@@ -378,6 +541,9 @@ def main() -> int:
                           help="so abre o relatorio existente")
   analisador.add_argument("--sem-aviso", action="store_true",
                           help="varre sem mandar Telegram")
+  analisador.add_argument("--diagnostico", action="store_true",
+                          help="mostra o que cada fonte entrega por alvo,"
+                               " sem gravar nada e sem gastar cota")
   analisador.add_argument("--verboso", action="store_true")
   args = analisador.parse_args()
 
@@ -385,9 +551,11 @@ def main() -> int:
       level=logging.INFO if args.verboso else logging.WARNING,
       format="%(levelname)s %(name)s: %(message)s")
 
+  if args.diagnostico:
+    return diagnosticar()
+
   if args.relatorio:
-    if RELATORIO.exists():
-      webbrowser.open(RELATORIO.as_uri())
+    if abrir_relatorio():
       return 0
     print("Ainda nao existe relatorio. Rode uma varredura primeiro.")
     return 1

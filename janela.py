@@ -83,6 +83,61 @@ def borda_legivel(fundo: str) -> str:
   return max(candidatos)[1]  # nenhum chega la: usa o de maior contraste
 
 
+def ligar_menu_de_edicao(campo: tk.Entry) -> None:
+  """Botao direito no campo abre Recortar / Copiar / Colar.
+
+  O Tk nao traz esse menu de graca - so os atalhos de teclado. Quem copia o
+  nome do modelo de uma pagina espera clicar com o direito e colar, e sem isto
+  a impressao e de que o campo esta travado.
+
+  Os itens sao ligados por evento virtual (<<Paste>>), e nao chamando
+  clipboard_get() na mao: assim quem trata a area de transferencia continua
+  sendo o proprio Tk, que ja sabe substituir a selecao atual pelo texto colado.
+  """
+  menu = tk.Menu(campo, tearoff=0)
+  for rotulo, evento in (("Recortar", "<<Cut>>"), ("Copiar", "<<Copy>>"),
+                         ("Colar", "<<Paste>>")):
+    menu.add_command(label=rotulo,
+                     command=lambda e=evento: campo.event_generate(e))
+  menu.add_separator()
+  menu.add_command(label="Selecionar tudo",
+                   command=lambda: campo.select_range(0, tk.END))
+
+  def abrir(evento=None) -> str:
+    campo.focus_set()
+
+    # Item que nao faria nada aparece apagado, em vez de enganar quem clica.
+    try:
+      campo.clipboard_get()
+      tem_o_que_colar = True
+    except tk.TclError:
+      tem_o_que_colar = False
+    tem_selecao = campo.selection_present()
+    menu.entryconfigure("Recortar", state=tk.NORMAL if tem_selecao
+                        else tk.DISABLED)
+    menu.entryconfigure("Copiar", state=tk.NORMAL if tem_selecao
+                        else tk.DISABLED)
+    menu.entryconfigure("Colar", state=tk.NORMAL if tem_o_que_colar
+                        else tk.DISABLED)
+
+    if evento is not None:
+      x, y = evento.x_root, evento.y_root
+    else:  # veio do teclado: abre junto do campo, nao onde o mouse estiver
+      x = campo.winfo_rootx() + 10
+      y = campo.winfo_rooty() + campo.winfo_height()
+    try:
+      menu.tk_popup(x, y)
+    finally:
+      menu.grab_release()
+    return "break"
+
+  campo.bind("<Button-3>", abrir)
+  # Quem nao usa mouse chega no mesmo menu: Shift+F10 e a tecla de menu do
+  # teclado sao o padrao do Windows para isso.
+  campo.bind("<Shift-F10>", lambda _: abrir())
+  campo.bind("<App>", lambda _: abrir())
+
+
 class Janela(tb.Window):
 
   def __init__(self):
@@ -125,6 +180,9 @@ class Janela(tb.Window):
     # precisa sair para o mouse so para confirmar.
     self.campo_nome.bind("<Return>", lambda _: self._adicionar())
     self.campo_teto.bind("<Return>", lambda _: self._adicionar())
+
+    for campo in (self.campo_nome, self.campo_teto):
+      ligar_menu_de_edicao(campo)
 
     # A dica fica na tela, nao num comentario de codigo: quem cadastra alvo e
     # voce. Medido em 10/09/2026: "Anker Soundcore P20i" devolveu 40 ofertas
@@ -292,9 +350,7 @@ class Janela(tb.Window):
       webbrowser.open(endereco[0])
 
   def _abrir_relatorio(self) -> None:
-    if buscador.RELATORIO.exists():
-      webbrowser.open(buscador.RELATORIO.as_uri())
-    else:
+    if not buscador.abrir_relatorio():
       self._reclamar("Ainda não há relatório. Faça uma busca primeiro.")
 
   def _trocar_tema(self) -> None:
