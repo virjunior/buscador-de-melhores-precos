@@ -14,6 +14,8 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
+import time
 import urllib.parse
 import urllib.robotparser
 from datetime import datetime
@@ -422,12 +424,56 @@ def cota_serpapi() -> tuple[int, int]:
   return cache.get("usadas", 0), limite
 
 
+# ------------------------------------------------- uma loja de cada vez
+
+# Consultar lojas DIFERENTES ao mesmo tempo e gentileza nenhuma custa; mandar
+# varias requisicoes de uma vez para a MESMA loja e martelar. Cada fonte tem
+# seu proprio cadeado: consultas a mesma loja entram em fila, com este
+# intervalo entre elas, e lojas diferentes correm juntas.
+#
+# O cadeado tambem protege o SerpApi de si mesmo. Ele le o arquivo de cache,
+# soma 1 em 'usadas' e grava; duas chamadas ao mesmo tempo leriam a mesma
+# contagem e gravariam o mesmo numero - a cota andaria 1 onde gastou 2, e o
+# teto de 250 no mes viraria ficcao sem ninguem perceber.
+INTERVALO_POR_FONTE = 2.0
+
+_cadeados: dict[str, threading.Lock] = {}
+_ultima_consulta: dict[str, float] = {}
+_registro_de_cadeados = threading.Lock()
+
+
+def _cadeado(chave: str) -> threading.Lock:
+  with _registro_de_cadeados:
+    return _cadeados.setdefault(chave, threading.Lock())
+
+
+def _com_gentileza(chave: str, funcao):
+  """Poe a fonte na fila dela - ver INTERVALO_POR_FONTE."""
+  def buscar(termo: str) -> list[dict]:
+    with _cadeado(chave):
+      desde = time.monotonic() - _ultima_consulta.get(chave, 0.0)
+      if 0 < desde < INTERVALO_POR_FONTE:
+        time.sleep(INTERVALO_POR_FONTE - desde)
+      try:
+        return funcao(termo)
+      finally:
+        # Marcado no fim, e nao no comeco: o intervalo que a loja sente e o
+        # que vai entre uma resposta e o pedido seguinte.
+        _ultima_consulta[chave] = time.monotonic()
+
+  buscar.__name__ = getattr(funcao, "__name__", f"buscar_{chave}")
+  buscar.__doc__ = funcao.__doc__
+  return buscar
+
+
 # Registro de fontes. A chave e o nome usado em 'buscas' dentro do alvos.json.
-FONTES = {
+# Toda fonte sai daqui ja com a fila da loja dela: quem chama pode disparar
+# varias de uma vez sem precisar saber disso.
+FONTES = {chave: _com_gentileza(chave, funcao) for chave, funcao in {
     "kabum": buscar_kabum,
     "serpapi": buscar_serpapi,
     **{chave: _fonte_vtex(chave) for chave in LOJAS_VTEX},
-}
+}.items()}
 
 # Loja consultada direto, sem cota e sem intermediario: roda toda varredura.
 # O SerpApi fica de fora porque gasta de um teto mensal e so consulta uma vez

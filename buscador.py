@@ -20,6 +20,7 @@ import re
 import sys
 import time
 import webbrowser
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -105,6 +106,45 @@ def referencia(ofertas: list[dict],
 
 # ------------------------------------------------------------------ varredura
 
+# Teto de lojas consultadas ao mesmo tempo. Hoje nenhum alvo pede mais que 4
+# fontes, entao o numero nao aperta nada - ele existe para o dia em que um
+# alvo pedir dez, e a maquina nao abrir dez conexoes de uma vez por isso.
+MAXIMO_EM_PARALELO = 6
+
+
+def consultar(pedidos: list[tuple[str, str, object]]) -> list[tuple[str, list]]:
+  """Consulta as fontes ao mesmo tempo e devolve (fonte, ofertas cruas).
+
+  A gentileza com cada loja nao mora aqui: mora no fontes.py, que poe uma fila
+  por loja. Daqui saem todos os pedidos de uma vez, e quem estiver batendo na
+  mesma loja espera a vez sozinho.
+
+  Colhido na ordem em que foi pedido, e nao na ordem em que responde: o
+  paralelismo e o mesmo - todos ja foram disparados - e o log de uma varredura
+  fica igual ao da anterior, o que importa quando se compara duas.
+
+  Fonte que estoura excecao vira lista vazia e um aviso. Sequencial, uma
+  resposta estranha de uma loja derrubava a varredura inteira, inclusive as
+  lojas que tinham respondido bem.
+  """
+  if not pedidos:
+    return []
+
+  with ThreadPoolExecutor(
+      max_workers=min(len(pedidos), MAXIMO_EM_PARALELO)) as executor:
+    futuros = [(fonte, executor.submit(funcao, termo))
+               for fonte, termo, funcao in pedidos]
+    colhido = []
+    for fonte, futuro in futuros:
+      try:
+        colhido.append((fonte, futuro.result()))
+      except Exception as erro:  # noqa: BLE001 - uma loja nao derruba as outras
+        log.warning("fonte '%s' quebrou: %s: %s", fonte,
+                    type(erro).__name__, erro)
+        colhido.append((fonte, []))
+  return colhido
+
+
 def varrer_produto(con, produto: dict, registrar: bool = True) -> dict:
   """Consulta as fontes de um alvo e devolve tudo o que a tela precisa.
 
@@ -115,18 +155,25 @@ def varrer_produto(con, produto: dict, registrar: bool = True) -> dict:
   com --sem-aviso silenciava o alerta real do dia seguinte: o produto ficava
   anotado como ja avisado sem que ninguem tivesse sido avisado.
   """
-  ofertas, descartadas = [], []
+  pedidos = []
   for fonte, termo in produto.get("buscas", {}).items():
     funcao = fontes.FONTES.get(fonte)
     if not funcao:
       log.warning("fonte '%s' nao existe (produto %s)", fonte, produto["id"])
       continue
-    cruas = funcao(termo)
+    pedidos.append((fonte, termo, funcao))
+
+  ofertas, descartadas = [], []
+  for fonte, cruas in consultar(pedidos):
+    passaram = 0
     for oferta in cruas:
-      (ofertas if serve(oferta, produto) else descartadas).append(oferta)
+      if serve(oferta, produto):
+        ofertas.append(oferta)
+        passaram += 1
+      else:
+        descartadas.append(oferta)
     log.info("%s / %s: %d de %d ofertas passaram no filtro",
-             produto["nome"], fonte, len(ofertas), len(cruas))
-    time.sleep(2)  # gentileza com a loja
+             produto["nome"], fonte, passaram, len(cruas))
 
   if not ofertas:
     return {"produto": produto, "melhor": None, "minima": None,

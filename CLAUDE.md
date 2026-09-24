@@ -53,6 +53,22 @@ fone continua em Kabum + Americanas + SerpApi, exatamente como antes; ração
 passou a bater na Cobasi em vez do Kabum. Os alvos que já existiam não foram
 tocados — a regra vale para o que for cadastrado daqui em diante.
 
+**Busca em paralelo, feita em 24/09/2026.** As fontes de um alvo são
+consultadas ao mesmo tempo (`buscador.consultar`), e a gentileza mudou de
+lugar: saiu do `time.sleep(2)` entre fontes e virou uma **fila por loja**
+dentro do `fontes.py` (`_com_gentileza`, `INTERVALO_POR_FONTE`). Lojas
+diferentes correm juntas; a mesma loja atende uma de cada vez, com 2s entre o
+fim de uma resposta e o pedido seguinte. Medido com fontes falsas: 4 lojas de
+1s levaram 1,00s em vez de 4,00s, e 3 consultas à mesma loja levaram 4,30s,
+exatamente a fila esperada. Medido em loja real no mesmo dia, um alvo em
+Kabum + Americanas: **1,68s contra 5,25s** do jeito antigo (1,57s + 1,68s mais
+o sleep de 2s). O ganho cresce com o número de lojas, porque o total vira o
+tempo da loja mais lenta em vez da soma.
+
+Essa fila também é o que impede o SerpApi de se enganar sozinho: ele lê a
+contagem de cota do arquivo, soma 1 e grava, e duas chamadas ao mesmo tempo
+gravariam o mesmo número — o teto de 250 viraria ficção sem ninguém ver.
+
 Junto veio a correção de um pressuposto errado que estava aqui: **a "tela de
 busca livre" nunca existiu, e nunca foram 8 requisições por busca.** O
 `alvos.adicionar` fixava três fontes em todo alvo, e as seis lojas dormindo
@@ -100,10 +116,11 @@ nunca eram consultadas — nem quando o produto era exatamente o ramo delas.
   `categorias.py` foram escolhidas a dedo e nunca conferidas contra busca
   real: ninguém testou se a Cobasi responde bem a "ração" ou se a Telhanorte
   tem airfryer. Quando alguém cadastrar alvo fora de fone, olhar o resultado.
-- **Busca em paralelo** para a tela. O `buscador.py` dorme 2s entre fontes, o
-  que é correto para o vigia de hora em hora e péssimo para alguém esperando
-  na tela. A gentileza é não martelar *a mesma* loja — lojas diferentes podem
-  ser consultadas ao mesmo tempo.
+- **Os produtos ainda são varridos um a um.** As fontes de um alvo correm
+  juntas, mas o alvo seguinte só começa quando o anterior termina. Paralelizar
+  também os produtos exige conexão de SQLite por thread — a de hoje é uma só,
+  criada na thread da tela — e o ganho é menor do que parece, porque alvos
+  diferentes disputam as mesmas lojas e vão parar na mesma fila.
 - **Telegram é a última coisa**, por pedido do usuário: "deixa o telegram por
   último para quando tiver tudo pronto".
 - Sondar as lojas que deram 404 (não são VTEX): Decathlon, Panvel, Renner,
