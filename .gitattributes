@@ -1,0 +1,9 @@
+# Normaliza fim de linha: no repositorio fica LF, no disco do Windows fica CRLF.
+# Sem isto, o git avisa "LF will be replaced by CRLF" a cada arquivo novo, e
+# quem clonar no Linux ve o arquivo inteiro como alterado.
+* text=auto
+
+# Binario nao se normaliza nunca.
+*.db binary
+*.png binary
+*.ico binary

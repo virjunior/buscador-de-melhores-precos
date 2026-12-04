@@ -1,0 +1,12 @@
+# Versoes medidas nesta maquina em 03/12/2026, com Python 3.14.5.
+#
+# Existe por dois motivos:
+#   1. 'pip install -r requirements.txt' em vez de decorar os nomes;
+#   2. o Dependabot do GitHub so olha manifesto. Sem este arquivo ele esta
+#      ligado no repositorio e nao tem o que ler - nunca avisaria de falha
+#      no requests.
+#
+# Versao exata de proposito: o projeto mede em vez de estimar, e alerta de
+# seguranca so e util quando se sabe qual versao esta rodando.
+requests==2.34.2
+ttkbootstrap==2.2.2
