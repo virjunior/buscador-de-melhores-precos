@@ -3,235 +3,80 @@
   "_medido_em": "2026-09-10, fonte Kabum",
   "produtos": [
     {
-      "id": "redmi-buds-6-play",
-      "nome": "Xiaomi Redmi Buds 6 Play",
+      "id": "geforce-rtx-5070",
+      "nome": "geforce RTX 5070",
       "ativo": true,
       "precisa_ter": [
-        "buds 6 play"
+        "geforce",
+        "rtx",
+        "5070"
       ],
-      "nao_pode_ter": [
-        "lite",
-        "active",
-        "buds 5",
-        "capa",
-        "case",
-        "estojo",
-        "usado"
-      ],
-      "preco_piso": 50.0,
-      "preco_teto": 300.0,
-      "preco_alvo": 87.0,
-      "_menor_medido": 96.71,
+      "nao_pode_ter": [],
+      "preco_piso": 1200.0,
+      "preco_teto": 6000.0,
+      "preco_alvo": 6000.0,
       "buscas": {
-        "kabum": "redmi-buds-6-play",
-        "americanas": "Redmi Buds 6 Play"
+        "kabum": "geforce-rtx-5070",
+        "americanas": "geforce RTX 5070",
+        "serpapi": "geforce RTX 5070"
       }
     },
     {
-      "id": "qcy-t13-anc",
-      "nome": "QCY T13 ANC",
+      "id": "geforce-rtx-5070-ti",
+      "nome": "geforce RTX 5070 TI",
       "ativo": true,
       "precisa_ter": [
-        "t13",
-        "anc"
+        "geforce",
+        "rtx",
+        "5070",
+        "ti"
       ],
-      "nao_pode_ter": [
-        "anc 2",
-        "anc2",
-        "pro",
-        "n30",
-        "t13x",
-        "capa",
-        "case",
-        "usado"
-      ],
-      "preco_piso": 90.0,
-      "preco_teto": 300.0,
-      "preco_alvo": 182.0,
-      "_menor_medido": 202.46,
+      "nao_pode_ter": [],
+      "preco_piso": 1600.0,
+      "preco_teto": 8000.0,
+      "preco_alvo": 8000.0,
       "buscas": {
-        "kabum": "qcy-t13-anc",
-        "americanas": "QCY T13 ANC"
+        "kabum": "geforce-rtx-5070-ti",
+        "americanas": "geforce RTX 5070 TI",
+        "serpapi": "geforce RTX 5070 TI"
       }
     },
     {
-      "id": "jbl-wave-buds-2",
-      "nome": "JBL Wave Buds 2",
+      "id": "geforce-rtx-4080",
+      "nome": "geforce rtx 4080",
       "ativo": true,
       "precisa_ter": [
-        "wave buds 2"
+        "geforce",
+        "rtx",
+        "4080"
       ],
-      "nao_pode_ter": [
-        "beam",
-        "tune",
-        "730bt",
-        "capa",
-        "case",
-        "usado"
-      ],
-      "preco_piso": 120.0,
-      "preco_teto": 300.0,
-      "preco_alvo": 206.0,
-      "_menor_medido": 229.0,
+      "nao_pode_ter": [],
+      "preco_piso": 2000.0,
+      "preco_teto": 10000.0,
+      "preco_alvo": 10000.0,
       "buscas": {
-        "kabum": "jbl-wave-buds-2",
-        "americanas": "JBL Wave Buds 2"
+        "kabum": "geforce-rtx-4080",
+        "americanas": "geforce rtx 4080",
+        "serpapi": "geforce rtx 4080"
       }
     },
     {
-      "id": "anker-p30i",
-      "nome": "Anker Soundcore P30i",
+      "id": "geforce-rtx-3090",
+      "nome": "geforce rtx 3090",
       "ativo": true,
       "precisa_ter": [
-        "p30i"
+        "geforce",
+        "rtx",
+        "3090"
       ],
-      "nao_pode_ter": [
-        "p20i",
-        "p40i",
-        "q30",
-        "caixa de som",
-        "cooler",
-        "aerofit",
-        "usado"
-      ],
-      "preco_piso": 100.0,
-      "preco_teto": 300.0,
-      "preco_alvo": 208.0,
-      "_menor_medido": 231.0,
+      "nao_pode_ter": [],
+      "preco_piso": 2000.0,
+      "preco_teto": 10000.0,
+      "preco_alvo": 10000.0,
       "buscas": {
-        "kabum": "anker-soundcore-p30i",
-        "americanas": "Anker Soundcore P30i"
-      }
-    },
-    {
-      "id": "anker-p20i",
-      "nome": "Anker Soundcore P20i",
-      "ativo": true,
-      "_nota": "Nenhuma loja direta vende: o Kabum tem P30i, nao P20i, e a Americanas devolveu zero em 24/09/2026. Vive do SerpApi, que enxerga o Mercado Livre pelo Google Shopping. A Americanas saiu em 24/09/2026 por nunca ter entregue este modelo.",
-      "precisa_ter": [
-        "p20i"
-      ],
-      "nao_pode_ter": [
-        "p30i",
-        "p40i",
-        "q30",
-        "caixa de som",
-        "cooler",
-        "usado"
-      ],
-      "preco_piso": 70.0,
-      "preco_teto": 300.0,
-      "preco_alvo": 140.0,
-      "buscas": {
-        "serpapi": "Anker Soundcore P20i"
-      }
-    },
-    {
-      "id": "edifier-x3-pro",
-      "nome": "Edifier X3 Pro",
-      "ativo": true,
-      "_nota": "Entrou em 24/09/2026 no lugar do TWS1 Pro 2, que nao e vendido no Brasil. Medido no Kabum no mesmo dia: R$ 179,55, TWS com cancelamento de ruido e 22h de bateria.",
-      "precisa_ter": [
-        "x3",
-        "pro"
-      ],
-      "nao_pode_ter": [
-        "x5",
-        "x2",
-        "w800",
-        "w260",
-        "w280",
-        "neobuds",
-        "usado"
-      ],
-      "preco_piso": 80.0,
-      "preco_teto": 300.0,
-      "preco_alvo": 180.0,
-      "buscas": {
-        "kabum": "edifier-x3-pro",
-        "americanas": "Edifier X3 Pro",
-        "serpapi": "Edifier X3 Pro"
-      }
-    },
-    {
-      "id": "jbl-beam",
-      "nome": "JBL Beam (linha Tune/Wave)",
-      "ativo": true,
-      "_nota": "O Tune Beam original nao existe no Kabum. Aceita a familia Beam que ele vende: Beam 2 (R$ 289,90) e Wave Beam 2 (R$ 293,55), medidos em 10/09/2026. Se so um deles servir, estreite o 'precisa_ter'.",
-      "precisa_ter": [
-        "beam"
-      ],
-      "nao_pode_ter": [
-        "730bt",
-        "tune buds",
-        "wave buds",
-        "capa",
-        "case",
-        "usado"
-      ],
-      "preco_piso": 100.0,
-      "preco_teto": 300.0,
-      "preco_alvo": 260.0,
-      "_menor_medido": 289.9,
-      "buscas": {
-        "kabum": "jbl-tune-beam",
-        "americanas": "JBL Beam"
-      }
-    },
-    {
-      "id": "jbl-vibe-beam",
-      "nome": "JBL Vibe Beam",
-      "ativo": true,
-      "_nota": "Cadastrado em 10/09/2026 no lugar do Tune Beam, que nao existe aqui. Visto por volta de R$ 178 no exterior; falta descobrir o preco de vendedor brasileiro - por isso o orcamento comeca no seu teto de R$ 300 e quem decide se esta barato e a comparacao com o normal.",
-      "precisa_ter": [
-        "vibe beam"
-      ],
-      "nao_pode_ter": [
-        "730bt",
-        "tune buds",
-        "wave buds"
-      ],
-      "preco_piso": 80.0,
-      "preco_teto": 300.0,
-      "preco_alvo": 300.0,
-      "buscas": {
-        "kabum": "jbl-vibe-beam",
-        "americanas": "JBL Vibe Beam",
-        "serpapi": "JBL Vibe Beam"
-      }
-    },
-    {
-      "id": "aiwa-aws-eb-05",
-      "nome": "AIWA AWS-EB-05",
-      "ativo": true,
-      "precisa_ter": [
-        "aiwa",
-        "aws-eb-05"
-      ],
-      "nao_pode_ter": [
-        "capa",
-        "case",
-        "estojo",
-        "suporte",
-        "cabo",
-        "adaptador",
-        "espuma",
-        "almofada",
-        "pelicula",
-        "usado",
-        "recondicionado",
-        "seminovo",
-        "defeito",
-        "sucata",
-        "reposicao"
-      ],
-      "preco_piso": 40.0,
-      "preco_teto": 200.0,
-      "preco_alvo": 200.0,
-      "buscas": {
-        "kabum": "aiwa-aws-eb-05",
-        "americanas": "AIWA AWS-EB-05",
-        "serpapi": "AIWA AWS-EB-05"
+        "kabum": "geforce-rtx-3090",
+        "americanas": "geforce rtx 3090",
+        "serpapi": "geforce rtx 3090"
       }
     }
   ]

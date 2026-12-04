@@ -62,8 +62,18 @@ def salvar(dados: dict) -> None:
 # mas que nao entrega no Brasil - ou entrega com frete e imposto que mudam o
 # preco inteiro. Medido em 10/09/2026: numa busca pelo Anker P20i, seis dos
 # dez mais baratos eram eBay, varios anunciados em japones.
+# "foxti.com.br" (confirmado em 03/12/2026, sem precisar de login): loja B2B
+# de pecas de servidor recondicionadas/pulled (Dell, HP, IBM/Lenovo), modelo
+# "solicitar cotacao" por WhatsApp/e-mail, sem preco de compra direta. O
+# anuncio da RTX 3090 (N78PC) nao usa a palavra "usado" em lugar nenhum, por
+# isso EXCLUSOES_PADRAO (que filtra por palavra no titulo) nao pega este caso.
+# "router-switch.com" (achado em 03/12/2026 investigando o Mercado Livre
+# internacional): revendedor chines de equipamento de rede, que o Google
+# Shopping as vezes agrupa junto de um anuncio do Mercado Livre no mesmo
+# agregado de "multiple_sources" - ver fontes._ofertas_do_agregado_ml.
 LOJAS_BLOQUEADAS = ["ebay", "microless", "newegg", "walmart", "bestbuy",
-                    "target", "aliexpress", "banggood", "wish"]
+                    "target", "aliexpress", "banggood", "wish", "foxti",
+                    "router-switch"]
 
 
 def com_padrao(produto: dict) -> dict:

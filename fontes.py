@@ -326,6 +326,82 @@ def _gravar_cache(cache: dict) -> None:
                            encoding="utf-8")
 
 
+def _ofertas_do_agregado_ml(item: dict, cfg: dict, cache: dict,
+                            limite: int) -> list[dict]:
+  """Resolve um agregado do Mercado Livre ('multiple_sources') nas ofertas
+  reais de dentro dele.
+
+  Medido em 03/12/2026 (1 busca gasta investigando): o agregado NAO e "varios
+  vendedores do Mercado Livre" - e o Google Shopping juntando o MESMO produto
+  vindo de SITES diferentes (no exemplo real: Mercado Livre, eBay e
+  Router-switch.com) sob um rotulo so, "source": "Mercado Livre". Por isso a
+  correcao certa e explodir em uma oferta por loja - o filtro de
+  LOJAS_BLOQUEADAS de sempre (aplicado la na frente, em buscador.serve) ja
+  pega o eBay escondido ali dentro, sem precisar duplicar a lista aqui.
+
+  Cuidado ja pago: o 'extracted_price' de cada loja pode ser so o valor da
+  parcela (vem com 'installments_description' do lado) - o preco real esta
+  em 'extracted_total'. No exemplo medido, 'extracted_price' era R$ 1.462,47
+  (a 12a parte) e 'extracted_total' os R$ 15.215,58 reais.
+
+  Nenhum campo separado marcava "Compra Internacional" nessa amostra - o selo
+  so foi visto na pagina do Mercado Livre (RTX 5070 Ti, 03/12/2026), nao no
+  JSON desta API. Por seguranca, qualquer loja cujo 'details_and_offers'
+  mencione "internacional" e descartada mesmo assim - mas isso ainda nao foi
+  visto acontecer de verdade, so e uma rede de proteção.
+  """
+  if cache["usadas"] >= limite:
+    log.warning("SerpApi: cota do mes esgotada, pulando agregado do ML "
+                "'%s' sem detalhar as lojas.", item.get("title"))
+    return []
+
+  url = item.get("serpapi_immersive_product_api")
+  if not url:
+    return []
+
+  try:
+    resposta = requests.get(url, timeout=TEMPO_LIMITE_SERPAPI,
+                            params={"api_key": cfg["chave"]})
+  except requests.RequestException as erro:
+    log.warning("google_immersive_product falhou em '%s': %s",
+                item.get("title"), type(erro).__name__)
+    return []
+  cache["usadas"] += 1
+
+  if resposta.status_code != 200:
+    log.warning("google_immersive_product devolveu HTTP %s em '%s'",
+                resposta.status_code, item.get("title"))
+    return []
+
+  detalhe = resposta.json()
+  (CACHE_SERPAPI.parent / "ultima_resposta_immersive_product.json").write_text(
+      json.dumps(detalhe, indent=2, ensure_ascii=False)[:400000],
+      encoding="utf-8")
+
+  ofertas = []
+  for loja in detalhe.get("product_results", {}).get("stores", []):
+    nome = str(loja.get("name", "")).strip()
+    link = str(loja.get("link", "")).strip()
+    if not nome or not link:
+      continue
+    aviso = " ".join(loja.get("details_and_offers", []))
+    if "internacional" in aviso.lower():
+      continue
+    preco = loja.get("extracted_total")
+    if not isinstance(preco, (int, float)) or preco <= 0:
+      preco = loja.get("extracted_price")
+    if not isinstance(preco, (int, float)) or preco <= 0:
+      continue
+    ofertas.append({
+        "loja": nome[:40],
+        "titulo": str(loja.get("title") or item.get("title", "")).strip(),
+        "preco": float(preco),
+        "url": link,
+        "disponivel": True,
+    })
+  return ofertas
+
+
 def buscar_serpapi(termo: str) -> list[dict]:
   """Google Shopping via SerpApi - ve ML, Magalu e Amazon de uma vez.
 
@@ -398,6 +474,11 @@ def buscar_serpapi(termo: str) -> list[dict]:
     preco = item.get("extracted_price")
     titulo = item.get("title")
     if not titulo or not isinstance(preco, (int, float)) or preco <= 0:
+      continue
+    if item.get("source") == "Mercado Livre" and item.get("multiple_sources"):
+      # Agregado: a oferta real esta espalhada entre lojas diferentes dentro
+      # dele (ver _ofertas_do_agregado_ml) - o 'item' em si nao entra.
+      ofertas.extend(_ofertas_do_agregado_ml(item, cfg, cache, limite))
       continue
     ofertas.append({
         "loja": str(item.get("source", "?"))[:40],
