@@ -31,7 +31,33 @@ ou mediana das mínimas diárias a partir de 5 dias distintos) e a tela sempre
 diz qual está em uso. Só a primeira condição avisaria todo dia pelo preço de
 sempre; só a segunda avisaria de pechincha que o usuário não pode pagar.
 
-## Estado em 11/09/2026
+## Estado em 03/12/2026
+
+**21 lojas diretas** (eram 8) e o SerpApi. A sondagem de 03/12 mediu 52
+candidatas pelo `sonda.py` e aprovou 15 — dez delas VTEX, que entraram sem
+código novo, mais duas famílias de plataforma novas: **Shopify** (Oppa, Meu
+Móvel de Madeira) e **JSON embutido na página** (Chipart). Ramos abertos:
+mercado, suplemento, esporte, móvel, brinquedo, bebê, livro. Ainda sem loja:
+auto, bebida, papelaria.
+
+**O `sonda.py` é a entrega que mais vale aqui**, mais que as lojas. As
+sondagens de 11/09 e 24/09 foram à mão e não deixaram ferramenta: o que
+sobrou foi texto no README, que envelhece calado. Agora sondar é um comando, e
+a lista de candidatas é um JSON. Tem **lojas de controle** (Americanas e
+Kabum, que já leem preço em produção) exatamente para desconfiar do
+instrumento a cada rodada.
+
+**Foi o controle que achou o Kabum quebrado** — a loja principal de
+informática do projeto estava devolvendo zero oferta, calada, porque o site
+passou a embutir o catálogo como string de JSON dentro do JSON. Ver as
+armadilhas abaixo. Não era o que se procurava, e era o defeito mais grave
+aberto.
+
+**`--rerotear`** liga nos alvos que já existem as lojas que entraram depois. O
+roteamento por categoria só roda no cadastro, e sem esse comando loja nova
+fica dormindo — foi o que aconteceu com seis VTEX entre 11/09 e 03/12.
+
+## Estado em 11/09/2026 (histórico)
 
 **Fontes ligadas:** Kabum (informática, sem cota), sete lojas VTEX (Americanas,
 Telhanorte, Drogaria SP, Pague Menos, C&A, Cobasi, Época Cosméticos — sem
@@ -134,6 +160,15 @@ nunca eram consultadas — nem quando o produto era exatamente o ramo delas.
 
 ## Armadilhas já pagas — não repetir
 
+- **Loja pode parar de ler sem ninguém notar, e o projeto é desenhado para
+  isso acontecer.** O `consultar()` engole exceção de fonte de propósito ("uma
+  loja não derruba as outras") — então loja quebrada vira zero oferta, não
+  erro. Em 03/12/2026 o Kabum passou a embutir o catálogo como **string de
+  JSON dentro do JSON** (`props.pageProps.data`, 757 KB de texto, era objeto),
+  o `.get()` seguinte estourou `AttributeError` e a fonte principal ficou muda.
+  O `_talvez_json` aceita as duas formas e o `buscar_kabum` avisa no log se o
+  caminho sumir. **Rodar o `sonda.py --so` nas lojas de controle é o que pega
+  isso** — e é por isso que elas existem.
 - **`robots.txt` tem que ser lido com o nosso próprio cabeçalho.** O
   `urllib.robotparser` usa o UA padrão do Python, que várias lojas recusam com
   403, e a regra interna dele trata 403 como *tudo proibido*. Isso já fez
@@ -186,10 +221,19 @@ nunca eram consultadas — nem quando o produto era exatamente o ramo delas.
 
 ## Em aberto
 
-- **Tabela de categorias é chute honesto, não medida.** As palavras de
-  `categorias.py` foram escolhidas a dedo e nunca conferidas contra busca
-  real: ninguém testou se a Cobasi responde bem a "ração" ou se a Telhanorte
-  tem airfryer. Quando alguém cadastrar alvo fora de fone, olhar o resultado.
+- **Tabela de categorias é chute honesto, não medida.** As 387 palavras de
+  `categorias.py` foram escolhidas a dedo. Em 03/12/2026 foram conferidas
+  contra busca real só "arroz", "whey", "sofá", "lego", "dicionário", "tênis",
+  "mouse" e "fone bluetooth" — todas acertaram a loja. O resto continua chute.
+- **Loja de ramo sem loja ainda vale no `categorias.py`.** Auto, bebida e
+  papelaria não têm loja nenhuma e as palavras estão lá de propósito: alvo
+  classificado num ramo vazio bate só na loja geral, enquanto alvo *não*
+  classificado cai no `CATEGORIAS_RESERVA` (informática+eletrônico) e vai
+  pedir pneu ao Kabum em toda rodada, para sempre.
+- **Shopify pode devolver preço em centavos.** Nas duas lojas sondadas o
+  `price` do `suggest.json` veio como texto decimal ("1763.37"), mas existe
+  tema que devolve inteiro em centavos — e aí o preço sairia cem vezes maior.
+  Conferir um preço à mão ao ligar a terceira loja dessa família.
 - **Os produtos ainda são varridos um a um.** As fontes de um alvo correm
   juntas, mas o alvo seguinte só começa quando o anterior termina. Paralelizar
   também os produtos exige conexão de SQLite por thread — a de hoje é uma só,
@@ -199,9 +243,21 @@ nunca eram consultadas — nem quando o produto era exatamente o ramo delas.
   mais "por último": é fora. O `avisar.py` continua no repositório e o bloco
   `telegram` continua no `config_local.json` — ninguém mandou apagar, só parar
   de tratar como pendência. Não propor de novo.
-- **Somar a Chipart como fonte**, se valer a pena — é a única das oito que
-  entrega JSON de preço, mas com a ressalva do OU acima. Categorias que
-  continuam sem nenhuma loja: mercado/alimentos, esporte, móveis, papelaria.
+- ~~Somar a Chipart como fonte~~ — **feito em 03/12/2026**, via `LOJAS_JSON`,
+  com a ressalva do OU gravada na própria tabela.
+- **Os três sem `robots.txt`** (Angeloni, Etna, Oba Hortifruti): HTTP 404
+  libera tudo pela convenção, e o `fontes.permitido` trata como proibido.
+  Mudar são duas linhas e ligaria três lojas, duas delas de mercado — mas é
+  escolha de postura do dono do projeto, não de código. **Não mudar sem
+  perguntar.**
+- **Marketplaces continuam só no SerpApi** (ML, Magalu, Amazon, Shopee), com
+  a cota de 250/mês. A rota grátis é cadastro de afiliado, nesta ordem: feed
+  da Awin/Lomadee (catálogo inteiro em XML, busca local, zero custo por
+  consulta), Shopee Open Platform, afiliados do ML. Cada um só entra depois de
+  ler os termos na **fonte primária** — a lição do post de fórum de 2021 do
+  SerpApi.
+- **Segunda lista de candidatas** para auto, bebida e papelaria, que não
+  ganharam loja nenhuma. É acrescentar linhas no `candidatas.json` e rodar.
 - **O JBL Vibe Beam não é vendido nas lojas diretas.** Em 24/09/2026 foram 71
   ofertas cruas e nenhuma com "vibe beam" no título: o Kabum vende Beam 2,
   Wave Beam 2, Live Beam 3 e até um projetor de luzes PartyLight Beam. O alvo

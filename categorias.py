@@ -3,7 +3,15 @@
 
 Serve para um alvo novo nascer perguntando as lojas certas: "racao" nao
 precisa bater no Kabum e "placa de video" nao precisa bater na farmacia. As
-categorias daqui sao as mesmas que cada loja declara em fontes.LOJAS_VTEX.
+categorias daqui sao as mesmas que cada loja declara nas tabelas do fontes.py
+(LOJAS_VTEX, LOJAS_SHOPIFY, LOJAS_JSON).
+
+Categoria sem loja nenhuma VALE A PENA estar aqui. Alvo que ninguem classifica
+cai no CATEGORIAS_RESERVA, que e informatica+eletronico - e ai um vinho vira
+pedido ao Kabum, garantidamente vazio, em toda rodada. Classificado como
+"bebida", que ainda nao tem loja, ele bate so na loja "geral" e no SerpApi.
+Errar para menos custa uma oferta; errar para a loja errada custa uma
+requisicao por rodada, para sempre.
 
 E uma tabela de palavras, de proposito. Um modelo de linguagem classificaria
 melhor os casos raros e erraria os comuns sem avisar - aqui, quando a escolha
@@ -89,6 +97,65 @@ CATEGORIAS: dict[str, tuple[str, ...]] = {
         "racao", "petisco", "sache", "areia", "arranhador", "coleira",
         "guia", "peitoral", "aquario", "antipulgas", "vermifugo", "gato",
         "cachorro", "caes", "felino", "passaro", "hamster", "tapete higienico",
+    ),
+
+    # As prateleiras abertas pela sondagem de 03/12/2026. Antes disto, "arroz"
+    # e "sofa" caiam na reserva de informatica e iam pedir preco ao Kabum.
+    #
+    # Fora de proposito, por ambiguidade que mandaria a busca para a loja
+    # errada calada: "bateria" (de carro, de celular e de furadeira), "oleo"
+    # (de cozinha e de motor), "agua" (mineral e sanitaria), "mochila" (de
+    # escola e de trilha), "luva" (de boxe, de jardim e de cozinha).
+    "mercado": (
+        "arroz", "feijao", "macarrao", "acucar", "cafe", "farinha", "leite",
+        "manteiga", "margarina", "queijo", "iogurte", "requeijao", "ovo",
+        "biscoito", "bolacha", "cereal", "granola", "molho", "extrato",
+        "atum", "sardinha", "azeite", "vinagre", "maionese", "ketchup",
+        "tempero", "refrigerante", "suco", "achocolatado", "chocolate",
+        "azeitona", "lentilha", "aveia", "fermento",
+    ),
+    "bebida": (
+        "vinho", "cerveja", "whisky", "vodka", "gin", "cachaca", "espumante",
+        "champagne", "licor", "tequila", "rum", "aperitivo",
+    ),
+    "esporte": (
+        "bola", "chuteira", "raquete", "halter", "anilha", "esteira",
+        "bicicleta", "skate", "patins", "caneleira", "joelheira", "corda",
+        "colchonete", "kimono", "luva de boxe", "boia", "nadadeira",
+    ),
+    "suplemento": (
+        "whey", "creatina", "bcaa", "glutamina", "albumina", "maltodextrina",
+        "hipercalorico", "termogenico", "cafeina", "multivitaminico",
+        "omega", "pretreino", "isotonico", "barrinha",
+    ),
+    "movel": (
+        "sofa", "poltrona", "cadeira", "mesa", "estante", "armario",
+        "guarda-roupa", "comoda", "criado-mudo", "rack", "buffet",
+        "escrivaninha", "cabeceira", "colchao", "beliche", "banqueta",
+        "puff", "aparador", "nicho", "sapateira", "penteadeira",
+    ),
+    "livro": (
+        "livro", "romance", "biografia", "dicionario", "enciclopedia",
+        "almanaque", "quadrinho", "manga", "ficcao", "colecao",
+    ),
+    "brinquedo": (
+        "brinquedo", "lego", "boneca", "boneco", "pelucia", "quebra-cabeca",
+        "massinha", "patinete", "triciclo", "playmobil", "nerf", "hotwheels",
+        "pipa", "pista", "slime",
+    ),
+    "bebe": (
+        "mamadeira", "chupeta", "berco", "papinha", "bebe", "banheira",
+        "cadeirinha", "bebe conforto", "trocador", "esterilizador",
+    ),
+    "auto": (
+        "pneu", "amortecedor", "retrovisor", "radiador", "embreagem",
+        "escapamento", "parachoque", "calota", "limpador", "aditivo",
+        "alternador", "velame", "coxim", "bieleta", "catalisador",
+    ),
+    "papelaria": (
+        "caderno", "caneta", "lapis", "borracha", "apontador", "estojo",
+        "cola", "tesoura", "agenda", "grampeador", "clipe", "sulfite",
+        "marcador", "canetinha", "giz", "fichario", "pasta",
     ),
 }
 

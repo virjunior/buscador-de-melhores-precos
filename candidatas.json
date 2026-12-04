@@ -1,0 +1,332 @@
+{
+  "_comentario": "Lojas a sondar. Esta lista e CHUTE HONESTO, nao medicao: os hosts foram escritos de cabeca e alguns vao dar erro de DNS - isso tambem e resposta, e custa um pedido. Quem mede e o sonda.py; o resultado dele vai para dados/sondagem-AAAA-MM-DD.json e so dali saem as linhas que entram no fontes.py. 'termo' e o termo de prova da categoria, no molde que deu certo na sondagem de 11/09/2026 (dipirona para farmacia, racao para pet): precisa ser palavra que a loja CERTAMENTE vende, senao 'zero ofertas' nao distingue loja fechada de termo errado. 'categorias' usa o mesmo vocabulario de fontes.LOJAS_VTEX e categorias.CATEGORIAS. Ficam de fora de proposito, e nao se pergunta duas vezes (regra 1 do projeto): Centauro, Netshoes, Drogasil, Marisa, Petz, Havan, Extra, Leroy Merlin, Obramax, Magalu, Casas Bahia, Ponto e Panvel (403 no proprio robots.txt); Terabyte, MadeiraMadeira e Pao de Acucar (proibem /busca); Pichau (403 de Cloudflare).",
+  "_medido_em": null,
+  "candidatas": [
+    {
+      "nome": "Americanas",
+      "host": "www.americanas.com.br",
+      "categorias": ["geral", "eletronico", "casa"],
+      "termo": "fone",
+      "controle": "vtex",
+      "nota": "CONTROLE - ja esta em producao lendo preco pelo catalogo VTEX legado. Se a sonda nao aprovar esta, a sonda esta quebrada, nao a loja"
+    },
+    {
+      "nome": "Kabum",
+      "host": "www.kabum.com.br",
+      "categorias": ["informatica", "eletronico", "games"],
+      "termo": "mouse",
+      "controle": "busca_livre",
+      "nota": "CONTROLE - ja esta em producao lendo preco pelo __NEXT_DATA__, no caminho props.pageProps.data.catalogServer.data. A sonda tem que achar esse caminho sozinha"
+    },
+    {
+      "nome": "Oba Hortifruti",
+      "host": "www.obahortifruti.com.br",
+      "categorias": ["mercado"],
+      "termo": "arroz"
+    },
+    {
+      "nome": "Zona Sul",
+      "host": "www.zonasul.com.br",
+      "categorias": ["mercado"],
+      "termo": "arroz"
+    },
+    {
+      "nome": "Mambo",
+      "host": "www.mambo.com.br",
+      "categorias": ["mercado"],
+      "termo": "arroz"
+    },
+    {
+      "nome": "St Marche",
+      "host": "www.stmarche.com.br",
+      "categorias": ["mercado"],
+      "termo": "arroz"
+    },
+    {
+      "nome": "Angeloni",
+      "host": "www.angeloni.com.br",
+      "categorias": ["mercado", "casa"],
+      "termo": "arroz"
+    },
+    {
+      "nome": "Super Muffato",
+      "host": "www.supermuffato.com.br",
+      "categorias": ["mercado"],
+      "termo": "arroz"
+    },
+    {
+      "nome": "Sam's Club",
+      "host": "www.samsclub.com.br",
+      "categorias": ["mercado"],
+      "termo": "arroz"
+    },
+    {
+      "nome": "Assai",
+      "host": "www.assai.com.br",
+      "categorias": ["mercado"],
+      "termo": "arroz"
+    },
+    {
+      "nome": "Atacadao",
+      "host": "www.atacadao.com.br",
+      "categorias": ["mercado"],
+      "termo": "arroz"
+    },
+    {
+      "nome": "Natural da Terra",
+      "host": "www.naturaldaterra.com.br",
+      "categorias": ["mercado"],
+      "termo": "arroz"
+    },
+    {
+      "nome": "Wine",
+      "host": "www.wine.com.br",
+      "categorias": ["bebida"],
+      "termo": "vinho"
+    },
+    {
+      "nome": "Evino",
+      "host": "www.evino.com.br",
+      "categorias": ["bebida"],
+      "termo": "vinho"
+    },
+    {
+      "nome": "Track&Field",
+      "host": "www.tf.com.br",
+      "categorias": ["esporte", "moda"],
+      "termo": "camiseta"
+    },
+    {
+      "nome": "Authentic Feet",
+      "host": "www.authenticfeet.com.br",
+      "categorias": ["esporte", "calcado"],
+      "termo": "tenis"
+    },
+    {
+      "nome": "World Tennis",
+      "host": "www.worldtennis.com.br",
+      "categorias": ["esporte", "calcado"],
+      "termo": "tenis"
+    },
+    {
+      "nome": "Growth Supplements",
+      "host": "www.gsuplementos.com.br",
+      "categorias": ["suplemento"],
+      "termo": "whey"
+    },
+    {
+      "nome": "Max Titanium",
+      "host": "www.maxtitanium.com.br",
+      "categorias": ["suplemento"],
+      "termo": "whey"
+    },
+    {
+      "nome": "Integral Medica",
+      "host": "www.integralmedica.com.br",
+      "categorias": ["suplemento"],
+      "termo": "whey"
+    },
+    {
+      "nome": "Mundo Verde",
+      "host": "www.mundoverde.com.br",
+      "categorias": ["suplemento", "mercado"],
+      "termo": "whey"
+    },
+    {
+      "nome": "Tok&Stok",
+      "host": "www.tokstok.com.br",
+      "categorias": ["movel", "casa"],
+      "termo": "sofa"
+    },
+    {
+      "nome": "Etna",
+      "host": "www.etna.com.br",
+      "categorias": ["movel", "casa"],
+      "termo": "sofa"
+    },
+    {
+      "nome": "Camicado",
+      "host": "www.camicado.com.br",
+      "categorias": ["casa", "movel"],
+      "termo": "panela"
+    },
+    {
+      "nome": "Westwing",
+      "host": "www.westwing.com.br",
+      "categorias": ["movel", "casa"],
+      "termo": "sofa"
+    },
+    {
+      "nome": "Meu Movel de Madeira",
+      "host": "www.meumoveldemadeira.com.br",
+      "categorias": ["movel"],
+      "termo": "estante"
+    },
+    {
+      "nome": "Oppa",
+      "host": "www.oppa.com.br",
+      "categorias": ["movel"],
+      "termo": "sofa"
+    },
+    {
+      "nome": "Mobly",
+      "host": "www.mobly.com.br",
+      "categorias": ["movel", "casa"],
+      "termo": "sofa",
+      "nota": "404 no catalogo VTEX em 11/09/2026 e rota de busca nao localizada em 24/09; entra agora pelo passo do VTEX IO e do Next.js"
+    },
+    {
+      "nome": "Kalunga",
+      "host": "www.kalunga.com.br",
+      "categorias": ["papelaria", "informatica"],
+      "termo": "caderno",
+      "nota": "Wake/Fbits. /busca/1?q= respondeu 200 com HTML puro em 24/09/2026 - se nenhuma plataforma pegar, e caso de raspagem de HTML (caminho D, adiado)"
+    },
+    {
+      "nome": "Papelaria Criativa",
+      "host": "www.papelariacriativa.com.br",
+      "categorias": ["papelaria"],
+      "termo": "caderno"
+    },
+    {
+      "nome": "Chipart",
+      "host": "www.chipart.com.br",
+      "categorias": ["informatica", "games"],
+      "termo": "mouse",
+      "nota": "JSON de preco JA MEDIDO em 24/09/2026 (/pesquisa?q=, campos nomeProduto/precoVenda/comEstoque/linkProduto). A busca dela e um OU e nunca diz 'nao achei': xyzabc123 devolveu 2 resultados. A isca TEM que marcar OU aqui - se nao marcar, a sonda esta quebrada"
+    },
+    {
+      "nome": "Nagem",
+      "host": "www.nagem.com.br",
+      "categorias": ["informatica", "eletronico"],
+      "termo": "mouse"
+    },
+    {
+      "nome": "Waz",
+      "host": "www.waz.com.br",
+      "categorias": ["informatica"],
+      "termo": "mouse"
+    },
+    {
+      "nome": "GKInfoStore",
+      "host": "www.gkinfostore.com.br",
+      "categorias": ["informatica"],
+      "termo": "mouse"
+    },
+    {
+      "nome": "Patoloco",
+      "host": "www.patoloco.com.br",
+      "categorias": ["informatica", "games"],
+      "termo": "mouse"
+    },
+    {
+      "nome": "Multisom",
+      "host": "www.multisom.com.br",
+      "categorias": ["eletronico", "informatica"],
+      "termo": "fone"
+    },
+    {
+      "nome": "Oficina dos Bits",
+      "host": "www.oficinadosbits.com.br",
+      "categorias": ["informatica"],
+      "termo": "mouse"
+    },
+    {
+      "nome": "Girafa",
+      "host": "www.girafa.com.br",
+      "categorias": ["eletronico", "informatica"],
+      "termo": "fone"
+    },
+    {
+      "nome": "Colombo",
+      "host": "www.colombo.com.br",
+      "categorias": ["eletronico", "casa"],
+      "termo": "fone"
+    },
+    {
+      "nome": "Bemol",
+      "host": "www.bemol.com.br",
+      "categorias": ["eletronico", "casa"],
+      "termo": "fone"
+    },
+    {
+      "nome": "Connect Parts",
+      "host": "www.connectparts.com.br",
+      "categorias": ["auto"],
+      "termo": "pneu"
+    },
+    {
+      "nome": "Jocar",
+      "host": "www.jocar.com.br",
+      "categorias": ["auto"],
+      "termo": "amortecedor"
+    },
+    {
+      "nome": "Ri Happy",
+      "host": "www.rihappy.com.br",
+      "categorias": ["brinquedo", "bebe"],
+      "termo": "lego"
+    },
+    {
+      "nome": "PBKids",
+      "host": "www.pbkids.com.br",
+      "categorias": ["brinquedo", "bebe"],
+      "termo": "lego"
+    },
+    {
+      "nome": "Livraria da Vila",
+      "host": "www.livrariadavila.com.br",
+      "categorias": ["livro"],
+      "termo": "dicionario"
+    },
+    {
+      "nome": "Riachuelo",
+      "host": "www.riachuelo.com.br",
+      "categorias": ["moda", "calcado"],
+      "termo": "camiseta",
+      "nota": "ReadTimeout ate com 45s em 11/09/2026. Reconferir: se cair de novo pelo mesmo motivo, fica fora e para de voltar na lista"
+    },
+    {
+      "nome": "Boticario",
+      "host": "www.boticario.com.br",
+      "categorias": ["beleza", "perfume"],
+      "termo": "perfume",
+      "nota": "ReadTimeout ate com 45s em 11/09/2026"
+    },
+    {
+      "nome": "Carrefour",
+      "host": "www.carrefour.com.br",
+      "categorias": ["mercado", "eletronico", "casa"],
+      "termo": "arroz",
+      "nota": "403 no www e 503 no /mercado em 11/09/2026. O robots.txt liberava - por isso volta uma vez, agora pelo VTEX IO"
+    },
+    {
+      "nome": "Fast Shop",
+      "host": "www.fastshop.com.br",
+      "categorias": ["eletronico", "casa"],
+      "termo": "fone",
+      "nota": "503 'DNS failure' em 11/09/2026"
+    },
+    {
+      "nome": "Shoptime",
+      "host": "www.shoptime.com.br",
+      "categorias": ["geral", "casa"],
+      "termo": "fone",
+      "nota": "200 com algo que nao e JSON em 11/09/2026. Mesmo grupo da Americanas, entao o catalogo tende a repetir - valor baixo, custo baixo"
+    },
+    {
+      "nome": "Decathlon",
+      "host": "www.decathlon.com.br",
+      "categorias": ["esporte", "calcado"],
+      "termo": "tenis",
+      "nota": "E VTEX IO, confirmado em 24/09/2026: catalogo legado e Intelligent Search deram 404 naquele dia. Volta so para confirmar que continua fechada"
+    },
+    {
+      "nome": "Lojas Renner",
+      "host": "www.lojasrenner.com.br",
+      "categorias": ["moda", "calcado"],
+      "termo": "camiseta",
+      "nota": "Next.js sobre Oracle Endeca, JSON em estrutura de 'records' (sondado em 24/09/2026)"
+    }
+  ]
+}

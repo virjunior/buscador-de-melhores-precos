@@ -533,6 +533,72 @@ def intervalo_em_segundos(texto: str) -> int:
   return valor * {"h": 3600, "m": 60, "": 1}[unidade]
 
 
+def rerotear() -> int:
+  """Reconsulta o roteamento por categoria e oferece as lojas que faltam.
+
+  O alvos.buscas_para so roda no cadastro, entao alvo que ja existe NAO ganha
+  loja nova: foi assim que as seis VTEX de 11/09/2026 ficaram registradas e
+  dormindo. Cada vez que uma loja entra no fontes.py, isto e o que liga ela
+  nos alvos que ja estavam la.
+
+  So ACRESCENTA. Nunca tira fonte que esta gravada, por dois motivos medidos
+  neste projeto: fonte no arquivo pode ter sido posta a mao de proposito, e
+  tirar o serpapi de um alvo e decisao de cota, nao de categoria. O que o
+  roteamento deixaria de fora aparece na tela como aviso, para a pessoa
+  resolver - e a mesma escolha do alvos.com_padrao, que tambem so soma.
+  """
+  dados = alvos.carregar()
+  produtos = dados["produtos"]
+  mudancas = []
+
+  for produto in produtos:
+    if not produto.get("ativo"):
+      continue
+    atuais = dict(produto.get("buscas", {}))
+    deveria = alvos.buscas_para(produto["nome"])
+    faltando = {f: t for f, t in deveria.items() if f not in atuais}
+    sobrando = [f for f in atuais if f not in deveria]
+    if faltando or sobrando:
+      mudancas.append((produto, faltando, sobrando))
+
+  if not mudancas:
+    print("Nada a fazer: todo alvo ativo ja consulta as lojas do ramo dele.")
+    return 0
+
+  print(f"{len(mudancas)} alvo(s) com roteamento desatualizado:\n")
+  for produto, faltando, sobrando in mudancas:
+    print(f"  {produto['nome']}")
+    print(f"    hoje:  {', '.join(sorted(produto.get('buscas', {}))) or '-'}")
+    if faltando:
+      nomes = (fontes.NOMES_DE_FONTE.get(f, f) for f in sorted(faltando))
+      print(f"    somar: {', '.join(nomes)}")
+    if sobrando:
+      print(f"    o roteamento nao pediria: {', '.join(sorted(sobrando))} "
+            f"(fica, veja a docstring)")
+
+  a_somar = sum(len(f) for _, f, _ in mudancas)
+  if not a_somar:
+    print("\nNada a somar - so havia fonte a mais, e essas ficam.")
+    return 0
+
+  print(f"\nIsto soma {a_somar} consulta(s) por varredura, em loja direta sem "
+        f"cota.")
+  try:
+    resposta = input("Gravar no alvos.json? [s/N] ").strip().lower()
+  except (EOFError, KeyboardInterrupt):
+    print("\nNada gravado.")
+    return 1
+  if resposta not in ("s", "sim"):
+    print("Nada gravado.")
+    return 0  # dizer "nao" nao e erro - so o Ctrl+C acima e
+
+  for produto, faltando, _ in mudancas:
+    produto.setdefault("buscas", {}).update(faltando)
+  alvos.salvar(dados)
+  print(f"Gravado. {a_somar} fonte(s) somada(s) em {len(mudancas)} alvo(s).")
+  return 0
+
+
 def main() -> int:
   analisador = argparse.ArgumentParser(description="Buscador de precos")
   analisador.add_argument("--loop", type=intervalo_em_segundos,
@@ -544,6 +610,9 @@ def main() -> int:
   analisador.add_argument("--diagnostico", action="store_true",
                           help="mostra o que cada fonte entrega por alvo,"
                                " sem gravar nada e sem gastar cota")
+  analisador.add_argument("--rerotear", action="store_true",
+                          help="liga nos alvos que ja existem as lojas do"
+                               " ramo deles que entraram depois")
   analisador.add_argument("--verboso", action="store_true")
   args = analisador.parse_args()
 
@@ -553,6 +622,9 @@ def main() -> int:
 
   if args.diagnostico:
     return diagnosticar()
+
+  if args.rerotear:
+    return rerotear()
 
   if args.relatorio:
     if abrir_relatorio():

@@ -72,6 +72,33 @@ def permitido(url: str) -> bool:
   return bool(leitor and leitor.can_fetch(UA, url))
 
 
+def em_numero(valor) -> float | None:
+  """Preco que veio como numero ou como texto de loja brasileira.
+
+  '1.234,56' tem ponto de milhar e virgula de centavo; '199.90' e o contrario.
+  Quem tem os dois sinais e brasileiro, e quem tem so virgula tambem. Errar
+  isto faria R$ 1.234,56 virar R$ 1,23 - um preco cem vezes menor passaria por
+  pechincha do seculo e disparava aviso na hora.
+  """
+  if isinstance(valor, bool):
+    return None
+  if isinstance(valor, (int, float)):
+    return float(valor) if valor > 0 else None
+  if not isinstance(valor, str):
+    return None
+
+  texto = valor.strip().replace("R$", "").replace(" ", "")
+  if not texto:
+    return None
+  if "," in texto:
+    texto = texto.replace(".", "").replace(",", ".")
+  try:
+    numero = float(texto)
+  except ValueError:
+    return None
+  return numero if numero > 0 else None
+
+
 def _next_data(html: str) -> dict | None:
   """Extrai o JSON que o Next.js embute na pagina."""
   achado = re.search(r'id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
@@ -84,12 +111,35 @@ def _next_data(html: str) -> dict | None:
     return None
 
 
+def _talvez_json(valor):
+  """Abre o valor quando ele e JSON guardado como TEXTO.
+
+  Em 03/12/2026 o Kabum passou a embutir o catalogo assim: o
+  props.pageProps.data, que era objeto, virou uma string de 757 KB com o JSON
+  dentro. O .get() seguinte estourava AttributeError, o consultar() do
+  buscador engolia a excecao como manda ("uma loja nao derruba as outras") e o
+  Kabum passou a devolver zero oferta sem ninguem notar - na loja que e a
+  principal de informatica aqui. Quem achou foi o controle da sonda.
+
+  Aceitar as duas formas, em vez de trocar uma pela outra, porque nao se sabe
+  se a string e definitiva: se o site voltar ao objeto, isto continua lendo.
+  """
+  if isinstance(valor, str):
+    try:
+      return json.loads(valor)
+    except json.JSONDecodeError:
+      log.warning("campo veio como texto e nao e json (%d chars)", len(valor))
+      return {}
+  return valor if isinstance(valor, dict) else {}
+
+
 def buscar_kabum(termo: str) -> list[dict]:
   """Busca no Kabum e devolve as ofertas da pagina de resultados.
 
-  Os produtos ficam em props.pageProps.data.catalogServer.data. Vale ler esse
-  caminho exato, e nao varrer o JSON inteiro atras de qualquer par
-  nome+preco: a varredura cega traz banners de campanha ("OFERTAS KABUM",
+  Os produtos ficam em props.pageProps.data.catalogServer.data - e o 'data' do
+  meio pode vir como objeto ou como texto com JSON dentro (ver _talvez_json).
+  Vale ler esse caminho exato, e nao varrer o JSON inteiro atras de qualquer
+  par nome+preco: a varredura cega traz banners de campanha ("OFERTAS KABUM",
   "9DO9") com preco, que viram oferta fantasma.
   """
   url = f"https://www.kabum.com.br/busca/{termo}"
@@ -111,8 +161,14 @@ def buscar_kabum(termo: str) -> list[dict]:
   if not dados:
     return []
 
-  catalogo = (dados.get("props", {}).get("pageProps", {}).get("data", {})
-              .get("catalogServer", {}).get("data", []))
+  miolo = _talvez_json(dados.get("props", {}).get("pageProps", {})
+                       .get("data", {}))
+  catalogo = miolo.get("catalogServer", {}).get("data", [])
+  if not catalogo:
+    log.warning("Kabum: '%s' respondeu sem catalogo em "
+                "props.pageProps.data.catalogServer.data - o site mudou de "
+                "forma. Campos vistos: %s", termo,
+                ", ".join(sorted(miolo)[:10]) or "nenhum")
 
   ofertas = []
   for item in catalogo:
@@ -171,6 +227,29 @@ LOJAS_VTEX = {
     "cobasi": ("Cobasi", "www.cobasi.com.br", ("pet",)),
     "epoca": ("Epoca Cosmeticos", "www.epocacosmeticos.com.br",
               ("beleza", "perfume")),
+
+    # Sondagem de 03/12/2026, pelo sonda.py: 52 candidatas, 15 aprovadas. As
+    # dez daqui entraram sem UMA linha de codigo novo - e o que a tabela de
+    # lojas existe para permitir. Cada uma foi conferida com preco de verdade
+    # no termo de prova da categoria dela, nao pelo codigo HTTP.
+    "atacadao": ("Atacadao", "www.atacadao.com.br", ("mercado",)),
+    "mambo": ("Mambo", "www.mambo.com.br", ("mercado",)),
+    "sams_club": ("Sam's Club", "www.samsclub.com.br", ("mercado",)),
+    "super_muffato": ("Super Muffato", "www.supermuffato.com.br",
+                      ("mercado",)),
+    "max_titanium": ("Max Titanium", "www.maxtitanium.com.br",
+                     ("suplemento",)),
+    "track_field": ("Track&Field", "www.tf.com.br", ("esporte", "moda")),
+    "authentic_feet": ("Authentic Feet", "www.authenticfeet.com.br",
+                       ("esporte", "calcado")),
+    "ri_happy": ("Ri Happy", "www.rihappy.com.br", ("brinquedo", "bebe")),
+    "livraria_da_vila": ("Livraria da Vila", "www.livrariadavila.com.br",
+                         ("livro",)),
+    # "eletronico" tambem, conferido em 03/12/2026: "fone bluetooth" devolveu
+    # 4 ofertas aqui e 10 na Chipart, fone de verdade e nao acessorio. Sem
+    # essa palavra, alvo de fone - que e por onde este projeto nasceu - nao
+    # chegava nas duas unicas lojas de hardware somadas desde o Kabum.
+    "waz": ("Waz", "www.waz.com.br", ("informatica", "eletronico")),
 }
 
 POR_BUSCA_VTEX = 24  # a API aceita ate 50 por chamada; 24 e a pagina do site
@@ -292,6 +371,224 @@ def _fonte_vtex(chave: str):
 
 
 buscar_americanas = _fonte_vtex("americanas")
+
+
+# ------------------------------------------------------------------ Shopify
+
+# Toda loja Shopify responde ao mesmo /search/suggest.json, sem chave e sem
+# cota - e por isso vale como familia, nao como loja, igual ao VTEX. Sondado
+# em 03/12/2026 com preco conferido: sofa de R$ 1.763,37 na Oppa e estante de
+# R$ 846,07 no Meu Movel de Madeira.
+#
+# Estas duas foram as primeiras lojas de MOVEL do projeto - a categoria estava
+# vazia desde o comeco.
+LOJAS_SHOPIFY = {
+    "oppa": ("Oppa", "www.oppa.com.br", ("movel",)),
+    "meu_movel": ("Meu Movel de Madeira", "www.meumoveldemadeira.com.br",
+                  ("movel",)),
+}
+
+# O suggest.json nao aceita mais que isso por chamada, e nao ha paginacao
+# nele: dez por loja e o teto da plataforma, nao uma escolha nossa.
+POR_BUSCA_SHOPIFY = 10
+
+
+def _buscar_shopify(chave: str, termo: str) -> list[dict]:
+  """Busca sugestiva de uma loja Shopify.
+
+  Duas decisoes medidas em 03/12/2026 na Oppa:
+
+  O link sai do 'handle', nao do campo 'url'. O 'url' vem carimbado com a
+  busca que o gerou ('?_pos=1&_psq=sofa&_psid=db5c40a77&_ss=e') - endereco
+  descartavel, que amanha nao diz nada. O 'handle' monta /products/<handle>,
+  que e o endereco de verdade do produto. E o mesmo cuidado do
+  _link_do_produto no VTEX, por motivo diferente.
+
+  O preco vem como TEXTO decimal ('1763.37') nas duas lojas sondadas. Fica o
+  aviso para quem somar a terceira: existe tema de Shopify que devolve
+  centavos inteiros (176337), e ai o preco sairia cem vezes maior. Conferir um
+  preco a mao ao ligar loja nova desta familia - o em_numero nao tem como
+  adivinhar qual dos dois e.
+  """
+  nome_loja, host, _ = LOJAS_SHOPIFY[chave]
+  url = (f"https://{host}/search/suggest.json"
+         f"?q={urllib.parse.quote(termo)}&resources[type]=product"
+         f"&resources[limit]={POR_BUSCA_SHOPIFY}")
+
+  if not permitido(url):
+    log.warning("robots.txt do %s nao libera %s - pulando", nome_loja, url)
+    return []
+
+  try:
+    resposta = requests.get(url, headers={**CABECALHO,
+                                          "Accept": "application/json"},
+                            timeout=TEMPO_LIMITE)
+  except requests.RequestException as erro:
+    log.warning("%s falhou em '%s': %s", nome_loja, termo,
+                type(erro).__name__)
+    return []
+
+  if resposta.status_code != 200:
+    log.warning("%s devolveu HTTP %s em '%s'", nome_loja,
+                resposta.status_code, termo)
+    return []
+
+  try:
+    bruto = resposta.json()
+  except json.JSONDecodeError:
+    log.warning("%s respondeu algo que nao e json em '%s'", nome_loja, termo)
+    return []
+
+  produtos = (((bruto.get("resources") or {}).get("results") or {})
+              .get("products") or [])
+
+  ofertas = []
+  for produto in produtos:
+    if not isinstance(produto, dict):
+      continue
+    nome = str(produto.get("title", "")).strip()
+    preco = em_numero(produto.get("price")) or em_numero(
+        produto.get("price_min"))
+    if not nome or not preco:
+      continue
+    apelido = str(produto.get("handle") or "").strip()
+    ofertas.append({
+        "loja": nome_loja,
+        "titulo": nome,
+        "preco": preco,
+        "url": (f"https://{host}/products/{apelido}" if apelido
+                else f"https://{host}{produto.get('url', '')}"),
+        "disponivel": bool(produto.get("available", True)),
+    })
+
+  log.info("%s '%s': %d ofertas cruas (de %d produtos)", nome_loja, termo,
+           len(ofertas), len(produtos))
+  return ofertas
+
+
+def _fonte_shopify(chave: str):
+  def buscar(termo: str) -> list[dict]:
+    return _buscar_shopify(chave, termo)
+
+  buscar.__name__ = f"buscar_{chave}"
+  buscar.__doc__ = f"{LOJAS_SHOPIFY[chave][0]} - Shopify, de graca e sem cota."
+  return buscar
+
+
+# ------------------------------------------- JSON embutido na propria pagina
+
+# Loja que nao e de plataforma conhecida mas publica o catalogo como JSON
+# dentro da pagina de busca. Aqui cada loja precisa do CAMINHO dentro do JSON
+# e do nome dos campos, porque isso e invencao de cada site - por isso a
+# tabela e de dicionarios, e nao de tuplas como as outras duas: sao sete
+# informacoes por loja, e numa tupla ninguem lembraria a ordem.
+#
+# O caminho NUNCA e descoberto na hora. Varredura cega atras de qualquer par
+# nome+preco traz banner de campanha com preco, que vira oferta fantasma - foi
+# medido no Kabum. O caminho sai da sonda, e uma pessoa confere antes de colar.
+#
+# O Kabum continua com funcao propria de proposito: ele usa /busca/<slug> em
+# vez de ?q=, guarda o catalogo como texto dentro do JSON, e e a fonte mais
+# usada do projeto. Nao se refatora o que acabou de ser consertado.
+LOJAS_JSON = {
+    "chipart": {
+        "nome": "Chipart",
+        "host": "www.chipart.com.br",
+        "categorias": ("informatica", "eletronico", "games"),
+        "busca": "/pesquisa?q={termo}",
+        "caminho": ("props", "pageProps", "data", "search", "produtos"),
+        "campos": {"titulo": "nomeProduto", "preco": "precoVenda",
+                   "estoque": "comEstoque", "link": "linkProduto"},
+        # Medido em 24/09 e confirmado em 03/12/2026: a busca dela e um OU e
+        # ela NUNCA diz "nao achei". 'xyzabc123', que nao e nada, devolve
+        # produto; 'Edifier TWS1 Pro 2' devolveu 1.295. Quem segura isso e o
+        # filtro de palavra inteira do buscador.serve - e ele nao resolve o
+        # produto certo estar fora dos 24 primeiros de 1.295. Nunca tratar
+        # contagem desta loja como sinal de nada.
+        "busca_e_ou": True,
+    },
+}
+
+
+def _buscar_json(chave: str, termo: str) -> list[dict]:
+  """Catalogo que a loja embute na pagina de busca, no caminho da tabela."""
+  loja = LOJAS_JSON[chave]
+  nome_loja, host = loja["nome"], loja["host"]
+  url = (f"https://{host}"
+         + loja["busca"].format(termo=urllib.parse.quote(termo)))
+
+  if not permitido(url):
+    log.warning("robots.txt do %s nao libera %s - pulando", nome_loja, url)
+    return []
+
+  try:
+    resposta = requests.get(url, headers=CABECALHO, timeout=TEMPO_LIMITE)
+  except requests.RequestException as erro:
+    log.warning("%s falhou em '%s': %s", nome_loja, termo,
+                type(erro).__name__)
+    return []
+
+  if resposta.status_code != 200:
+    log.warning("%s devolveu HTTP %s em '%s'", nome_loja,
+                resposta.status_code, termo)
+    return []
+
+  no = _next_data(resposta.text)
+  if no is None:
+    log.warning("%s: pagina sem __NEXT_DATA__ em '%s'", nome_loja, termo)
+    return []
+
+  # Anda o caminho da tabela, abrindo JSON guardado como texto no meio do
+  # trajeto (e o que o Kabum faz) - ver _talvez_json.
+  for passo in loja["caminho"]:
+    no = _talvez_json(no) if isinstance(no, str) else no
+    if not isinstance(no, dict) or passo not in no:
+      log.warning("%s: caminho %s nao existe mais nesta pagina (parou em "
+                  "'%s') - o site mudou de forma", nome_loja,
+                  ".".join(loja["caminho"]), passo)
+      return []
+    no = no[passo]
+
+  if isinstance(no, str):
+    no = _talvez_json(no)
+  if not isinstance(no, list):
+    log.warning("%s: esperava lista de produtos no fim do caminho, veio %s",
+                nome_loja, type(no).__name__)
+    return []
+
+  campos = loja["campos"]
+  ofertas = []
+  for produto in no:
+    if not isinstance(produto, dict):
+      continue
+    nome = str(produto.get(campos["titulo"], "")).strip()
+    preco = em_numero(produto.get(campos["preco"]))
+    if not nome or not preco:
+      continue
+    link = str(produto.get(campos.get("link", ""), "") or "")
+    if link.startswith("/"):
+      link = f"https://{host}{link}"
+    ofertas.append({
+        "loja": nome_loja,
+        "titulo": nome,
+        "preco": preco,
+        "url": link or url,
+        "disponivel": bool(produto.get(campos.get("estoque", ""), True)),
+    })
+
+  log.info("%s '%s': %d ofertas cruas (de %d no catalogo)", nome_loja, termo,
+           len(ofertas), len(no))
+  return ofertas
+
+
+def _fonte_json(chave: str):
+  def buscar(termo: str) -> list[dict]:
+    return _buscar_json(chave, termo)
+
+  buscar.__name__ = f"buscar_{chave}"
+  buscar.__doc__ = (f"{LOJAS_JSON[chave]['nome']} - JSON na propria pagina, "
+                    f"de graca e sem cota.")
+  return buscar
 
 
 # ------------------------------------------------------------------ SerpApi
@@ -554,6 +851,8 @@ FONTES = {chave: _com_gentileza(chave, funcao) for chave, funcao in {
     "kabum": buscar_kabum,
     "serpapi": buscar_serpapi,
     **{chave: _fonte_vtex(chave) for chave in LOJAS_VTEX},
+    **{chave: _fonte_shopify(chave) for chave in LOJAS_SHOPIFY},
+    **{chave: _fonte_json(chave) for chave in LOJAS_JSON},
 }.items()}
 
 # Loja consultada direto, sem cota e sem intermediario: roda toda varredura.
@@ -563,8 +862,12 @@ FONTES = {chave: _com_gentileza(chave, funcao) for chave, funcao in {
 # Estar registrada aqui nao faz loja nenhuma ser consultada: so entra na
 # varredura a que o alvo pedir no 'buscas' do alvos.json. Quem preenche esse
 # 'buscas' num alvo novo e o roteamento por categoria, logo abaixo.
-FONTES_DIRETAS = {"kabum": "Kabum",
-                  **{chave: dados[0] for chave, dados in LOJAS_VTEX.items()}}
+FONTES_DIRETAS = {
+    "kabum": "Kabum",
+    **{chave: dados[0] for chave, dados in LOJAS_VTEX.items()},
+    **{chave: dados[0] for chave, dados in LOJAS_SHOPIFY.items()},
+    **{chave: dados["nome"] for chave, dados in LOJAS_JSON.items()},
+}
 
 NOMES_DE_FONTE = {**FONTES_DIRETAS, "serpapi": "Google Shopping"}
 
@@ -577,9 +880,15 @@ NOMES_DE_FONTE = {**FONTES_DIRETAS, "serpapi": "Google Shopping"}
 # alvo era racao de gato - requisicao garantidamente vazia, toda rodada.
 CATEGORIAS_KABUM = ("informatica", "eletronico", "games")
 
+# A categoria sai da propria tabela de cada familia, e nao de uma lista
+# separada: lista paralela e lugar de esquecer de somar a loja nova, e loja
+# sem categoria fica registrada e dormindo para sempre - foi o que aconteceu
+# com seis VTEX entre 11/09 e 03/12/2026.
 CATEGORIAS_POR_FONTE = {
     "kabum": CATEGORIAS_KABUM,
     **{chave: dados[2] for chave, dados in LOJAS_VTEX.items()},
+    **{chave: dados[2] for chave, dados in LOJAS_SHOPIFY.items()},
+    **{chave: dados["categorias"] for chave, dados in LOJAS_JSON.items()},
 }
 
 # O Kabum quer o termo em slug ("anker-soundcore-p20i"); VTEX e SerpApi querem

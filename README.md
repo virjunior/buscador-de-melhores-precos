@@ -1,8 +1,13 @@
 # Buscador de melhores preços
 
-Rastreia o preço de fones de ouvido específicos e avisa quando cai abaixo do
-seu alvo. Guarda histórico, então sabe dizer se o "desconto" de hoje é menor
-que o preço normal de dois meses atrás.
+Rastreia o preço de produtos específicos em **21 lojas brasileiras** e avisa
+quando cai abaixo do seu alvo. Guarda histórico, então sabe dizer se o
+"desconto" de hoje é menor que o preço normal de dois meses atrás.
+
+Nasceu para fones e serve para qualquer coisa: supermercado, suplemento,
+móvel, brinquedo, livro, esporte, farmácia, pet, construção, informática. Cada
+alvo só consulta as lojas do ramo dele — ver [roteamento por
+categoria](#as-lojas-que-respondem-e-as-que-não).
 
 ## Como usar
 
@@ -23,7 +28,16 @@ python buscador.py              # uma varredura
 python buscador.py --loop 6h    # roda sozinho a cada 6 horas
 python buscador.py --relatorio  # abre o último relatório no navegador
 python buscador.py --sem-aviso  # varre e mostra, sem mandar Telegram
+python buscador.py --diagnostico # o que cada loja entrega por alvo, sem gravar
+python buscador.py --rerotear   # liga nos alvos antigos as lojas que entraram depois
 python buscador.py --verboso    # mostra o que está acontecendo
+```
+
+Para sondar lojas novas:
+
+```bash
+python sonda.py                 # mede as candidatas do candidatas.json
+python sonda.py --so Kabum      # mede só uma, pelo nome
 ```
 
 Os dois escrevem no mesmo `alvos.json` — o que você cadastra clicando vale
@@ -43,7 +57,10 @@ pip install requests ttkbootstrap
 | `alvos.json` | os produtos e os preços-alvo (a janela escreve aqui) |
 | `alvos.py` | lê e grava o `alvos.json` |
 | `buscador.py` | varre, filtra, compara e avisa |
-| `fontes.py` | de onde vem o preço (Kabum, Americanas e SerpApi) |
+| `fontes.py` | de onde vem o preço — as 21 lojas e o SerpApi |
+| `categorias.py` | a tabela palavra → ramo, que decide quais lojas um alvo consulta |
+| `sonda.py` | mede lojas candidatas: dá para ler preço aqui, e por qual porta? |
+| `candidatas.json` | a lista de lojas a sondar |
 | `banco.py` | histórico em SQLite |
 | `avisar.py` | Telegram e balão do Windows |
 | `config_local.json` | token do Telegram, chave do SerpApi, credenciais do ML — **nunca versionar** |
@@ -63,9 +80,14 @@ mais vale a precisão.
 ## O intervalo e o contador
 
 No rodapé você escolhe de quanto em quanto tempo ele busca, e ao lado aparece
-quantas consultas por dia aquilo gera. Cinco alvos de hora em hora são 120
-consultas diárias; vinte alvos a cada 15 minutos são 1.920. O número aparece
+quantas consultas por dia aquilo gera. O que conta é a **consulta a uma loja**,
+não o alvo: um alvo de mercado hoje bate em cinco lojas por rodada, então
+cinco alvos desses de hora em hora são 600 consultas diárias. O número aparece
 antes de você confirmar, e não depois de ser bloqueado.
+
+Com 21 lojas ligadas isso cresce rápido — e é de propósito que o número esteja
+na tela: foi para isso que o roteamento por categoria existe, para um alvo de
+ração não bater em loja de informática.
 
 Uma hora é o bastante. Preço de loja não muda de 15 em 15 minutos, e varrer
 mais rápido só aumenta a chance de perder o acesso.
@@ -145,7 +167,87 @@ Para desligar a lista inteira num alvo, acrescente:
 "usar_exclusoes_padrao": false
 ```
 
-## Quais lojas respondem, e quais não
+## As lojas que respondem, e as que não
+
+### As 21 lojas ligadas
+
+Sondagem de 03/12/2026, pelo `sonda.py`: 52 candidatas, 15 aprovadas — e dez
+delas entraram **sem uma linha de código novo**, porque são VTEX.
+
+| Ramo | Loja | Plataforma | Conferido com |
+|---|---|---|---|
+| geral | Americanas | VTEX | fone a R$ 199,00 |
+| mercado | Atacadão | VTEX | flocos de arroz a R$ 3,29 |
+| mercado | Mambo | VTEX | vinagre de arroz a R$ 7,99 |
+| mercado | Sam's Club | VTEX | arroz Camil 2kg a R$ 9,38 |
+| mercado | Super Muffato | VTEX | arroz carreteiro a R$ 20,60 |
+| informática | Kabum | Next.js | mouse a R$ 333,32 |
+| informática | Chipart | Next.js | mouse a R$ 7,00 · fone JBL a R$ 342,00 |
+| informática | Waz | VTEX | mouse 3D a R$ 2.477,64 |
+| suplemento | Max Titanium | VTEX | whey isolado 900g a R$ 326,18 |
+| esporte | Track&Field | VTEX | vestido a R$ 229,90 |
+| esporte | Authentic Feet | VTEX | tênis adidas a R$ 499,99 |
+| móvel | Oppa | **Shopify** | sofá 2 lugares a R$ 1.763,37 |
+| móvel | Meu Móvel de Madeira | **Shopify** | estante a R$ 846,07 |
+| brinquedo | Ri Happy | VTEX | Lego Minecraft a R$ 449,90 |
+| livro | Livraria da Vila | VTEX | dicionário a R$ 189,90 |
+| construção | Telhanorte | VTEX | furadeira a R$ 47,90 |
+| farmácia | Drogaria SP | VTEX | dipirona a R$ 2,76 |
+| farmácia | Pague Menos | VTEX | dipirona a R$ 2,99 |
+| moda | C&A | VTEX | camiseta a R$ 49,99 |
+| pet | Cobasi | VTEX | ração a R$ 11,90 |
+| beleza | Época Cosméticos | VTEX | perfume a R$ 99,90 |
+
+Mais o **SerpApi**, que lê o Google Shopping e enxerga ML, Magalu e Amazon de
+uma vez — esse sim com cota, 250 buscas por mês.
+
+Ramos que ainda não têm loja nenhuma: **auto, bebida e papelaria**. As
+palavras deles já estão no `categorias.py` de propósito: alvo classificado em
+ramo sem loja bate só na loja geral; alvo *não* classificado cai na reserva de
+informática e vai pedir pneu ao Kabum, toda rodada, para sempre.
+
+### Como uma loja nova entra: o `sonda.py`
+
+Loja nova é uma linha numa tabela do `fontes.py`, não código novo. O trabalho
+é descobrir **por qual porta** ela fala, e isso é medição:
+
+1. Lê o `robots.txt` **com a nossa identidade** (ver mais abaixo por que isso
+   importa). 403 ali é um não, e não se pergunta duas vezes.
+2. Tenta quatro portas, nesta ordem, parando na primeira que entrega preço:
+   catálogo VTEX legado, VTEX IO *Intelligent Search*, `suggest.json` do
+   Shopify, e por último o JSON que o próprio site embute na página de busca.
+3. Só conta como sucesso se houver **preço maior que zero**, oferta a oferta.
+   Nunca pelo código HTTP — o Terabyte devolve 200 com a página de periféricos
+   para qualquer endereço inventado.
+4. **Teste de isca:** consulta de novo com `xyzabc123`, que não é nada. Loja
+   que devolve produto para isso tem busca que nunca falha, e entra marcada.
+5. Grava `dados/sondagem-AAAA-MM-DD.json` e imprime as linhas prontas para
+   colar.
+
+Duas lojas na lista são **controle**: Americanas e Kabum já leem preço em
+produção, e estão ali só para desconfiar do instrumento. Se a sonda não
+aprovar as duas pela porta esperada, o defeito é dela e a rodada não vale.
+Foi assim que se descobriu que o Kabum estava quebrado (abaixo).
+
+### O que a sondagem de 03/12/2026 derrubou
+
+De 52 candidatas: 15 aprovadas, 8 responderam sem preço, 16 só com código de
+erro, 8 com não definitivo no `robots.txt`, 3 sem `robots.txt`, 2 caíram.
+
+- **Não definitivo** (403 ou timeout no próprio `robots.txt`): Multisom, Mundo
+  Verde, Riachuelo, GKInfoStore, Boticário, Connect Parts, Girafa, St Marche.
+- **Sem `robots.txt` (HTTP 404)**: Angeloni, Etna, Oba Hortifruti. Pela
+  convenção, 404 libera tudo — mas o `fontes.permitido` de hoje trata como
+  proibido e nada foi pedido a elas. É decisão de gente, não de código.
+- **Respondem e não entregam preço**: Camicado, Carrefour, Decathlon, Jocar,
+  Nagem, Papelaria Criativa, Shoptime, World Tennis.
+- **Fechadas em todas as portas**: Tok&Stok, Westwing, Kalunga, Renner,
+  Mobly, Wine, Evino, Zona Sul, Assaí, Colombo, Bemol, Fast Shop, Patoloco,
+  Oficina dos Bits, Growth, Integral Médica.
+
+A Decathlon **é** VTEX IO e continua fechada: respondeu, e sem preço.
+
+### O histórico das medições anteriores
 
 Medição de 10/09/2026, do seu PC:
 
@@ -212,13 +314,12 @@ nós. Está fora de propósito: 403 no robots é um não, e não se pergunta dua
 vezes.
 
 Seis dessas lojas **não servem para fone** — Cobasi e C&A nunca responderão
-"Anker P20i". Elas estão ligadas para a tela de busca livre, e por isso cada
-uma carrega as categorias que cobre. Estar registrada não faz loja nenhuma ser
-consultada: **só entra na varredura a que o alvo pedir no `buscas`**.
+"Anker P20i". Cada uma carrega as categorias que cobre, e estar registrada não
+faz loja nenhuma ser consultada: **só entra na varredura a que o alvo pedir no
+`buscas`**. Entre 11/09 e 03/12/2026 elas ficaram registradas e dormindo,
+porque faltavam as palavras do ramo delas no `categorias.py`.
 
-Ainda descobertos: mercado/alimentos, esporte, móveis e papelaria.
-
-#### Três coisas que parecem defeito e não são
+#### Quatro coisas que parecem defeito e não são
 
 - **A resposta certa é HTTP 206, não 200.** A API devolve uma faixa de
   resultados e diz no cabeçalho `resources` qual faixa é de quantas. Tratar 206
@@ -232,7 +333,18 @@ Ainda descobertos: mercado/alimentos, esporte, móveis e papelaria.
   `epocacosmeticos.vtexcommercestable.com.br/…`, que é o endereço de bastidor
   da plataforma — quem clicasse sairia da loja sem perceber. Quando o host não
   bate com o da loja, o `_link_do_produto` monta o endereço a partir do
-  `linkText`, que é o padrão do VTEX.
+  `linkText`, que é o padrão do VTEX. No Shopify o problema é parecido e o
+  motivo é outro: o campo `url` vem carimbado com a busca que o gerou
+  (`?_pos=1&_psq=sofa&_psid=…`), endereço descartável. O link sai do `handle`.
+
+- **JSON guardado como texto dentro do JSON.** Em 03/12/2026 o Kabum passou a
+  embutir o catálogo assim: `props.pageProps.data`, que era objeto, virou uma
+  string de 757 KB com o JSON dentro. O `.get()` seguinte estourava
+  `AttributeError`, o `consultar()` engolia a exceção como foi projetado para
+  fazer — "uma loja não derruba as outras" — e a principal loja de informática
+  do projeto passou a devolver **zero oferta, calada**. Quem achou foi a loja
+  de controle da sonda. O `_talvez_json` agora aceita as duas formas, e o
+  `buscar_kabum` avisa no log se o caminho sumir de novo.
 
 ### O convite falso do Terabyte
 
@@ -314,8 +426,17 @@ imposto que mudam tudo. Numa busca pelo P20i, **seis dos dez mais baratos
 eram eBay, vários anunciados em japonês**. A lista de bloqueio está em
 `LOJAS_BLOQUEADAS`, no `alvos.py`.
 
-Para somar uma fonte nova, escreva a função em `fontes.py` e registre no
-dicionário `FONTES` no fim do arquivo. O resto do programa não muda.
+Para somar uma **loja** de plataforma conhecida, acrescente uma linha em
+`LOJAS_VTEX`, `LOJAS_SHOPIFY` ou `LOJAS_JSON` — o `sonda.py` imprime a linha
+pronta. Para somar uma **plataforma** nova, escreva a função genérica e a
+tabela dela, e registre nos quatro dicionários do fim do arquivo (`FONTES`,
+`FONTES_DIRETAS`, `NOMES_DE_FONTE`, `CATEGORIAS_POR_FONTE`). O resto do
+programa não muda.
+
+Loja nova só chega nos alvos que **já existem** depois de
+`python buscador.py --rerotear`: o roteamento por categoria roda no cadastro,
+não a cada varredura. O comando mostra o que mudaria e só grava se você
+confirmar — e nunca tira fonte que já estava no arquivo.
 
 ## Duas decisões de projeto que parecem detalhe e não são
 
@@ -344,9 +465,22 @@ alvo" (6,4 e 5,5:1) nos dois modos.
 
 ## O que ainda falta
 
-- Decidir o **JBL Tune Beam**: no Kabum só existem Beam 2 e Wave Beam 2, que
-  são outros aparelhos.
-- Fonte para **Anker P20i** e **Edifier TWS1 Pro 2** — o Kabum não vende.
+- **Auto, bebida e papelaria sem loja.** Das candidatas sondadas, nenhuma
+  entregou preço nesses ramos. Vale uma segunda lista de candidatas.
+- **Os três sem `robots.txt`** (Angeloni, Etna, Oba Hortifruti): 404 libera
+  tudo pela convenção, e o `fontes.permitido` trata como proibido. Mudar isso
+  são duas linhas e ligaria três lojas — mas é escolha de postura, não de
+  código.
+- **As lojas que respondem sem preço** (Carrefour, Nagem, Camicado, Decathlon
+  e mais quatro) continuariam fechadas só por raspagem de HTML, que quebra
+  calada a cada mudança de layout. Último recurso, loja a loja.
+- **Marketplaces (ML, Magalu, Amazon, Shopee)** continuam só via SerpApi e sua
+  cota de 250/mês. O caminho grátis é cadastro de afiliado — feed da Awin ou
+  Lomadee, Shopee Open Platform, afiliados do ML —, cada um com termos a ler
+  antes.
+- **A tabela de categorias é parcialmente chute.** As palavras dos ramos novos
+  foram escolhidas a dedo; só "arroz", "whey", "sofá", "lego", "dicionário",
+  "tênis" e "mouse" foram conferidos contra busca real.
 - As leituras da primeira rodada (antes da correção do filtro) ainda estão no
   banco. Não atrapalham o preço mínimo neste caso, mas se quiser limpar:
   `DELETE FROM leituras WHERE titulo LIKE '%True Wireless Bluetooth 5.1%'`.
